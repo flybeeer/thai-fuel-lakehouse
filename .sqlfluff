@@ -1,0 +1,11 @@
+[sqlfluff]
+dialect = duckdb
+# Switch to the dbt templater once the dbt project exists (week 3).
+templater = jinja
+max_line_length = 100
+
+[sqlfluff:indentation]
+tab_space_size = 4
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
