@@ -1,0 +1,92 @@
+# CLAUDE.md
+
+Context for Claude Code working in this repo. Keep it current: update the **Status** section at the end of each week.
+
+## Project
+
+End-to-end open lakehouse for Thai fuel prices, built as a portfolio project by a senior data engineer (Azure Databricks background) to show a modern open stack and governed AI access to data. Solo project, ~6 hours/week, free tiers only.
+
+- **Batch:** dlt loads Bangchak pump prices, BOT USD/THB, Brent (`BZ=F`) and EPPO history into bronze.
+- **Stream:** producers send `market.ticks` and `pump.price_changed` to Kafka (Aiven free tier); an AIS bridge sends Kystverket (Norway) tanker positions to `ais.messages`; a micro-batch consumer writes to bronze.
+- **Storage:** Apache Iceberg on GCS bucket `thai-fuel-lakehouse-data` (us-central1), medallion bronze/silver/gold.
+- **Transform:** dbt-core + DuckDB, SCD2 snapshots, model contracts, tests.
+- **Orchestration:** Dagster assets, triggered from GitHub Actions.
+- **Serve:** MetricFlow, Evidence dashboard, LINE alert (subscribes to Kafka), read-only MCP server with allowlist + audit log.
+
+Decisions and their reasons are in `docs/adr/`. Read the relevant ADR before changing a design choice; if you change one, write a new ADR that supersedes it.
+
+## Commands
+
+The dev machine is **Windows + PowerShell**. Use `uv` for everything Python.
+
+```powershell
+uv sync                                   # install deps into .venv
+uv run pytest                             # tests
+uv run ruff check . ; uv run ruff format .
+uv run pre-commit run --all-files         # ruff, sqlfluff, terraform fmt, secret checks
+uv run --extra spike python scripts\spike_sources.py [bangchak|bot_fx|brent]
+```
+
+Terraform (`infra/terraform`), run by the user, never applied by Claude:
+
+```powershell
+terraform init ; terraform validate ; terraform plan
+```
+
+## Rules
+
+### Never
+- Commit `.env`, real endpoints for Bangchak, tokens, keys or fixtures that contain them. `tests/fixtures/bangchak.json` is git-ignored on purpose.
+- Run `terraform apply`, create cloud resources, or change billing. Prepare the change and let the user apply it.
+- Create GCP resources outside `us-central1`, `us-east1` or `us-west1` (Always Free tier). The Terraform `region` variable enforces this.
+- Create service account keys. Use `gcloud auth application-default login --impersonate-service-account` locally and workload identity federation in CI.
+- Create more than one Aiven free-tier Kafka service (one per organization), or more than 5 topics.
+
+### Always
+- Read secrets and endpoints from environment variables (`.env` locally, GitHub Secrets in CI). `.env.example` lists every variable with an empty value.
+- Keep tests offline: use recorded fixtures in `tests/fixtures/`, never live APIs.
+- Make loads idempotent: running a pipeline twice must not duplicate rows in bronze.
+- Add or update tests with every change; `uv run pytest` and pre-commit must pass before a commit.
+- Treat the Bangchak API as unofficial and fragile: validate its schema with a contract test and fail loudly on change.
+
+### Style
+- Python 3.11+, ruff (line length 100), type hints on public functions.
+- SQL: lowercase keywords, DuckDB dialect, sqlfluff-clean.
+- Small functions, explicit names, no clever one-liners.
+- Comments explain why, not what.
+
+## Git workflow
+- One branch per week or feature (`week2-ingestion`, `fix-bot-auth`), PR into `main`. Never push to `main` directly.
+- Commit messages: imperative summary line, body with what and why.
+- The repo is private now and will become public for the portfolio. Write every commit as if it were public.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `ingestion/` | dlt sources and pipelines |
+| `dbt/` | dbt project |
+| `orchestration/` | Dagster definitions |
+| `streaming/` | Kafka producers, AIS bridge, consumer |
+| `infra/terraform/` | GCS bucket, service account |
+| `docs/adr/` | Architecture decision records |
+| `scripts/` | One-off utilities |
+| `tests/` | Tests and fixtures |
+
+## Roadmap (10 weeks)
+
+1. Foundation: skeleton, Terraform, source spike, ADRs
+2. Ingestion: Iceberg catalog spike (2 h timebox; fall back to Delta or DuckDB native and record it in ADR-001), dlt sources, EPPO backfill, idempotency test
+3–4. Transform: dbt silver/gold, SCD2 snapshot, contracts, tests
+5. Orchestration: Dagster assets + schedule, move LINE bot to read gold
+6. Streaming: Kafka topics with Avro schemas, micro-batch consumer, DLQ, LINE alert subscribes to `pump.price_changed`
+7. AIS: bridge on GCE e2-micro reading Kystverket NMEA over TCP, pyais decode, tanker + terminal filter, `dim_vessel`, `zone_event`
+8. Semantic layer + Evidence dashboard
+9. MCP server + governance (allowlist, audit log, column classification)
+10. Polish: README, diagram, cost table, blog post, demo video
+
+## Status
+
+- **Week 1 (done in code, pending local run):** skeleton, Terraform and ADRs in PR #1 (merge before starting week 2). User still needs to `terraform apply` and run the source spike.
+- **Open:** BOT API endpoint and auth header not yet verified against the current BOT portal. EPPO download format unknown. Iceberg catalog choice (PyIceberg SQL catalog vs BigLake metastore) decided in week 2.
+- **Next:** week 2 on branch `week2-ingestion`.
