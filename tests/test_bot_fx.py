@@ -65,12 +65,46 @@ def test_to_bronze_parses_string_rate(payload):
     )
 
 
-def test_chunks_cover_range_without_overlap():
-    parts = list(bot_fx.chunks(date(2023, 1, 1), date(2025, 6, 30)))
-    assert parts[0][0] == date(2023, 1, 1)
-    assert parts[-1][1] == date(2025, 6, 30)
+def test_chunks_respect_31_day_limit_without_gaps():
+    parts = list(bot_fx.chunks(date(2003, 1, 1), date(2003, 12, 31)))
+    assert parts[0] == (date(2003, 1, 1), date(2003, 1, 31))
+    assert parts[-1][1] == date(2003, 12, 31)
+    assert all((end - start).days + 1 <= 31 for start, end in parts)
     for (_, prev_end), (next_start, _) in zip(parts, parts[1:], strict=False):
         assert (next_start - prev_end).days == 1
+
+
+def test_years_slice_partial_first_and_last_year():
+    assert list(bot_fx.years(date(2024, 6, 15), date(2026, 2, 1))) == [
+        (date(2024, 6, 15), date(2024, 12, 31)),
+        (date(2025, 1, 1), date(2025, 12, 31)),
+        (date(2026, 1, 1), date(2026, 2, 1)),
+    ]
+
+
+def test_fetch_range_merges_chunks_and_paces_calls(payload):
+    calls, sleeps = [], []
+
+    def fake_fetch(start, end):
+        calls.append((start, end))
+        chunk = copy.deepcopy(payload)
+        detail(chunk)[:] = [{"period": start.isoformat(), "rate": "34.0000000"}]
+        return chunk
+
+    merged = bot_fx.fetch_range(
+        date(2026, 1, 1), date(2026, 3, 15), fetch=fake_fetch, sleep=sleeps.append, interval=19
+    )
+    assert len(calls) == 3
+    assert sleeps == [19, 19]
+    assert [r["period"] for r in detail(merged)] == ["2026-01-01", "2026-02-01", "2026-03-04"]
+
+
+def test_fetch_range_stops_on_bad_chunk(payload):
+    def bad_fetch(start, end):
+        return {"result": {"error": "changed"}}
+
+    with pytest.raises(SchemaChangedError):
+        bot_fx.fetch_range(date(2026, 1, 1), date(2026, 1, 10), fetch=bad_fetch, sleep=print)
 
 
 def test_load_twice_upserts_correction(payload, tmp_path):

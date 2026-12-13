@@ -4,7 +4,9 @@ Weighted-average interbank rate (DAILY_REF_RATE), published every business day a
 Bangkok time. No rows exist for Thai bank holidays. The load upserts on rate_date so a window
 can be re-fetched safely, and BOT corrections replace the earlier value.
 
-    uv run python -m ingestion.bot_fx [--days 30 | --start 2024-01-01 --end 2024-12-31]
+    uv run python -m ingestion.bot_fx [--days 30 | --start 2003-01-01 [--end 2024-12-31]]
+
+A backfill from 2003 is ~290 requests and takes about 1.5 hours because of the rate limit.
 """
 
 from __future__ import annotations
@@ -12,7 +14,8 @@ from __future__ import annotations
 import argparse
 import os
 import re
-from collections.abc import Iterable, Mapping
+import time
+from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -29,6 +32,10 @@ RAW_FIELDS = frozenset({"period", "rate"})
 # The value is only THB per 1 USD while the header says so; some BOT series quote per 100 units.
 UNIT_PATTERN = re.compile(r"Baht\s*/\s*1\s*Unit", re.IGNORECASE)
 TIMEOUT = httpx.Timeout(20.0)
+# Gateway limits, found by probing on 2026-12-13 (not in the docs): a request may span at most
+# 31 days, and the Exchange Rates plan allows 200 calls per hour.
+MAX_DAYS = 31
+MIN_INTERVAL_SECONDS = 19.0
 
 COLUMNS: dict[str, dict[str, Any]] = {
     "rate_date": {"data_type": "date", "nullable": False},
@@ -122,13 +129,43 @@ def window(days: int, today: date) -> tuple[date, date]:
     return today - timedelta(days=days), today
 
 
-def chunks(start: date, end: date, max_days: int = 365) -> Iterable[tuple[date, date]]:
-    """Split a backfill into yearly requests to stay well inside gateway limits."""
+def chunks(start: date, end: date, max_days: int = MAX_DAYS) -> Iterable[tuple[date, date]]:
+    """Split a range into requests the gateway accepts (at most 31 days, both ends included)."""
     current = start
     while current <= end:
         stop = min(current + timedelta(days=max_days - 1), end)
         yield current, stop
         current = stop + timedelta(days=1)
+
+
+def years(start: date, end: date) -> Iterable[tuple[date, date]]:
+    """Calendar-year slices, so a long backfill commits to bronze once a year of data is in."""
+    for year in range(start.year, end.year + 1):
+        yield max(start, date(year, 1, 1)), min(end, date(year, 12, 31))
+
+
+def fetch_range(
+    start: date,
+    end: date,
+    fetch: Callable[[date, date], dict[str, Any]] = fetch_raw,
+    sleep: Callable[[float], None] = time.sleep,
+    interval: float = MIN_INTERVAL_SECONDS,
+) -> dict[str, Any]:
+    """Fetch every 31-day chunk, validating each, and merge them into one payload.
+
+    Calls are spaced to stay under the plan's 200 calls/hour. The header comes from the last
+    chunk, which carries the most recent last_updated.
+    """
+    merged: list[Mapping[str, Any]] = []
+    payload: dict[str, Any] = {}
+    for index, (chunk_start, chunk_end) in enumerate(chunks(start, end)):
+        if index:
+            sleep(interval)
+        payload = fetch(chunk_start, chunk_end)
+        validate(payload)
+        merged.extend(unpack(payload)[1])
+    header, _ = unpack(payload)
+    return {"result": {"data": {"data_header": header, "data_detail": merged}}}
 
 
 def main() -> None:
@@ -144,8 +181,10 @@ def main() -> None:
     today = datetime.now(UTC).date()
     start, end = (args.start, args.end or today) if args.start else window(args.days, today)
     warehouse = warehouse_url()
-    for chunk_start, chunk_end in chunks(start, end):
-        print(chunk_start, chunk_end, load(fetch_raw(chunk_start, chunk_end), warehouse))
+    for year_start, year_end in years(start, end):
+        payload = fetch_range(year_start, year_end)
+        rows = len(unpack(payload)[1])
+        print(year_start, year_end, f"{rows} rates", load(payload, warehouse), flush=True)
 
 
 if __name__ == "__main__":
