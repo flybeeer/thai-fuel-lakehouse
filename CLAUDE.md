@@ -87,6 +87,7 @@ terraform init ; terraform validate ; terraform plan
 
 ## Status
 
-- **Week 1 (done in code, pending local run):** skeleton, Terraform and ADRs in PR #1 (merge before starting week 2). User still needs to `terraform apply` and run the source spike.
-- **Open:** BOT API endpoint and auth header not yet verified against the current BOT portal. EPPO download format unknown. Iceberg catalog choice (PyIceberg SQL catalog vs BigLake metastore) decided in week 2.
-- **Next:** week 2 on branch `week2-ingestion`.
+- **Week 1 (done):** skeleton, Terraform and ADRs merged in PR #1. User still needs to `terraform apply` and run the source spike (`tests/fixtures/` is empty).
+- **Week 2 (in progress, branch `week2-ingestion`):** Iceberg catalog spike done locally. ADR-001 accepted; ADR-004 picks dlt `filesystem` + `table_format="iceberg"` with no catalog service, read by DuckDB `iceberg_scan(<dir>, allow_moved_paths := true)`. Idempotency test in `tests/test_iceberg_idempotency.py`.
+- **Open:** repeat `scripts/spike_iceberg.py --warehouse gs://...` after `terraform apply` (dlt write with impersonated ADC, DuckDB GCS auth without HMAC keys). BOT API endpoint and auth header not verified. EPPO download format unknown. Source fixtures needed before dlt sources and contract tests.
+- **Next:** dlt sources for Bangchak, BOT FX, Brent with contract tests on fixtures; EPPO backfill.

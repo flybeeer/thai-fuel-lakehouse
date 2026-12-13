@@ -4,6 +4,7 @@ Each ADR is half a page: context, decision, consequences. Status is one of Propo
 
 | ADR | Decision | Status |
 | --- | --- | --- |
-| [001](001-table-format-iceberg.md) | Apache Iceberg as the table format | Proposed (confirm after the week-2 catalog spike) |
+| [001](001-table-format-iceberg.md) | Apache Iceberg as the table format | Accepted |
 | [002](002-orchestrator-dagster.md) | Dagster as the orchestrator | Accepted |
 | [003](003-engine-duckdb.md) | DuckDB as the transform engine | Accepted |
+| [004](004-iceberg-catalog-less.md) | Iceberg without a catalog service | Accepted (verify on GCS) |
