@@ -92,6 +92,7 @@ terraform init ; terraform validate ; terraform plan
 - **GCP (2026-12-13):** Terraform applied (bucket, `lakehouse-pipeline` SA, IAM Credentials API, soft delete off). User has TokenCreator on the SA and ADC impersonates it. ADR-004 verified on GCS; DuckDB authenticates with an ADC bearer token (`ingestion.lake.duckdb_for`). `bronze/brent_daily` is loaded in the bucket. `gs://thai-fuel-lakehouse-data/spike/` holds spike tables and can be deleted.
 - **BOT FX (2026-12-13):** BOT API gateway (since 2025-09-17) verified: `Stat-ReferenceRate/v2/DAILY_REF_RATE/`, raw key in `Authorization`, params `start_period`/`end_period`, 200 calls/hour. Portal app `thai-fuel-lakehouse` holds the key; `.env` exists locally. `ingestion/bot_fx.py` loads `bronze/bot_fx_daily` (19 rows in GCS); no historical backfill yet.
 - **Open:** EPPO download format unknown.
-- **Blocked on the user:** Bangchak endpoint in `.env` and `spike_sources.py bangchak`; one EPPO file as `tests/fixtures/eppo_sample.*`.
+- **Bangchak (2026-12-13):** endpoint in `.env`. `OilList` is JSON inside a string; `PriceDif*` fields disagree with prices and are not loaded. `ingestion/bangchak.py` loads `bronze/bangchak_price_snapshot` keyed by fetch day + product (8 rows in GCS); silver must derive effective dates (SCD2). Tests use the committed URL-redacted fixture `bangchak_redacted.json`.
+- **Blocked on the user:** one EPPO file as `tests/fixtures/eppo_sample.*`.
 - **Done in week 2:** Brent source (`ingestion/brent.py`, `bronze/brent_daily`, upsert on `symbol, trade_date`) with contract and load-twice tests on `tests/fixtures/brent.json`. Shared `ingestion/contracts.py` and `ingestion/lake.py` are the template for the other sources.
-- **Next:** Bangchak source once its fixture exists; EPPO backfill; BOT FX backfill to match EPPO history.
+- **Next:** EPPO backfill; BOT FX backfill to match EPPO history; open the week-2 PR once EPPO is in.

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
@@ -42,6 +43,25 @@ def save_fixture(source: str, doc: dict[str, Any], directory: Path = FIXTURES) -
     path = directory / f"{source}.json"
     path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return path
+
+
+URL_PATTERN = re.compile(r"https?://[^\s\"'\\]+")
+REDACTED_URL = "<redacted-url>"
+
+
+def redact_urls(value: Any) -> Any:
+    """Replace every URL, including those inside JSON-in-string fields, with a placeholder.
+
+    Bangchak responses carry asset URLs that can point at the unofficial host; the redacted
+    copy is safe to commit so contract tests also run in CI.
+    """
+    if isinstance(value, dict):
+        return {key: redact_urls(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [redact_urls(item) for item in value]
+    if isinstance(value, str):
+        return URL_PATTERN.sub(REDACTED_URL, value)
+    return value
 
 
 def require(name: str) -> str:
@@ -102,8 +122,12 @@ def main(selected: list[str]) -> int:
     failures = 0
     for name in names:
         try:
-            path = save_fixture(name, SOURCES[name]())
+            doc = SOURCES[name]()
+            path = save_fixture(name, doc)
             print(f"ok    {name:<9} -> {path.relative_to(Path.cwd())}")
+            if name == "bangchak":
+                redacted = save_fixture("bangchak_redacted", redact_urls(doc))
+                print(f"ok    {name:<9} -> {redacted.relative_to(Path.cwd())} (commit this one)")
         except Exception as exc:  # noqa: BLE001 - a spike should report every source
             failures += 1
             print(f"fail  {name:<9} {type(exc).__name__}: {exc}")

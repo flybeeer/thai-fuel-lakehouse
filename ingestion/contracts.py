@@ -32,6 +32,20 @@ def check_fields(
             )
 
 
+def check_required_fields(
+    source: str, records: Iterable[Mapping[str, Any]], required: frozenset[str]
+) -> None:
+    """Fail on the first record missing any of ``required``; extra fields are allowed.
+
+    For payloads that also carry presentation fields (icons, banners) we do not load: those
+    change for marketing reasons, and failing on them would only add noise.
+    """
+    for index, record in enumerate(records):
+        missing = sorted(required - frozenset(record))
+        if missing:
+            raise SchemaChangedError(f"{source}: record {index} has missing={missing}")
+
+
 def check_not_null(
     source: str, records: Iterable[Mapping[str, Any]], fields: Iterable[str]
 ) -> None:

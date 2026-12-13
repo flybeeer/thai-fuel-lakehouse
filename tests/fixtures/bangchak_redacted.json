@@ -1,0 +1,24 @@
+{
+  "source": "bangchak",
+  "fetched_at_utc": "2026-12-13T07:01:05+00:00",
+  "request": "GET <BANGCHAK_PRICE_URL> with Referer/Origin",
+  "payload": [
+    {
+      "OilPriceID": 3426,
+      "Banner": "<redacted-url>",
+      "BannerUrl": "",
+      "BannerPoint": "<redacted-url>",
+      "BannerUrlPoint": "<redacted-url>",
+      "OilDateNow": "13/12/2026",
+      "OilPriceDate": "11/12/2026",
+      "OilPriceTime": "20:30",
+      "OilMessageDate": "11/12/2026",
+      "OilMessageTime": "20:30",
+      "ScreenType": 2,
+      "OilRemark": "Retail prices, excluding the Bangkok provincial tax",
+      "OilRemark2": "Are effective on 12 December 2026 from 5:00 PM",
+      "OilList": "[ {\"OilName\":\"DIESEL B20\",\"PriceYesterday\":32.90,\"PriceToday\":32.20,\"PriceTomorrow\":32.20,\"PriceDifYesterday\":0.00,\"PriceDifTomorrow\":0.00,\"Icon\":\"<redacted-url>\",\"IconWeb\":\"<redacted-url>\",\"IconWeb2\":\"<redacted-url>\",\"IconWeb3\":\"<redacted-url>\",\"IconWeb4\":\"<redacted-url>\",\"IconWeb5\":\"<redacted-url>\"}, {\"OilName\":\"Hi Diesel S\",\"PriceYesterday\":39.34,\"PriceToday\":38.64,\"PriceTomorrow\":38.64,\"PriceDifYesterday\":0.00,\"PriceDifTomorrow\":0.00,\"Icon\":\"<redacted-url>\",\"IconWeb\":\"<redacted-url>\",\"IconWeb2\":\"<redacted-url>\",\"IconWeb3\":\"<redacted-url>\",\"IconWeb4\":\"<redacted-url>\",\"IconWeb5\":\"<redacted-url>\"}, {\"OilName\":\"Hi Premium Diesel Plus\",\"PriceYesterday\":49.05,\"PriceToday\":49.05,\"PriceTomorrow\":49.05,\"PriceDifYesterday\":0.00,\"PriceDifTomorrow\":0.00,\"Icon\":\"<redacted-url>\",\"IconWeb\":\"<redacted-url>\",\"IconWeb2\":\"<redacted-url>\",\"IconWeb3\":\"<redacted-url>\",\"IconWeb4\":\"<redacted-url>\",\"IconWeb5\":\"<redacted-url>\"}, {\"OilName\":\"Hi Premium 98 Plus\",\"PriceYesterday\":48.55,\"PriceToday\":48.55,\"PriceTomorrow\":48.55,\"PriceDifYesterday\":0.00,\"PriceDifTomorrow\":0.00,\"Icon\":\"<redacted-url>\",\"IconWeb\":\"<redacted-url>\",\"IconWeb2\":\"<redacted-url>\",\"IconWeb3\":\"<redacted-url>\",\"IconWeb4\":\"<redacted-url>\",\"IconWeb5\":\"<redacted-url>\"}, {\"OilName\":\"Gasohol E85 S EVO\",\"PriceYesterday\":31.38,\"PriceToday\":31.38,\"PriceTomorrow\":31.38,\"PriceDifYesterday\":0.00,\"PriceDifTomorrow\":0.00,\"Icon\":\"<redacted-url>\",\"IconWeb\":\"<redacted-url>\",\"IconWeb2\":\"<redacted-url>\",\"IconWeb3\":\"<redacted-url>\",\"IconWeb4\":\"<redacted-url>\",\"IconWeb5\":\"<redacted-url>\"}, {\"OilName\":\"Gasohol E20 S EVO\",\"PriceYesterday\":29.60,\"PriceToday\":29.60,\"PriceTomorrow\":29.60,\"PriceDifYesterday\":0.00,\"PriceDifTomorrow\":0.00,\"Icon\":\"<redacted-url>\",\"IconWeb\":\"<redacted-url>\",\"IconWeb2\":\"<redacted-url>\",\"IconWeb3\":\"<redacted-url>\",\"IconWeb4\":\"<redacted-url>\",\"IconWeb5\":\"<redacted-url>\"}, {\"OilName\":\"Gasohol 91 S EVO\",\"PriceYesterday\":37.82,\"PriceToday\":37.82,\"PriceTomorrow\":37.82,\"PriceDifYesterday\":0.00,\"PriceDifTomorrow\":0.00,\"Icon\":\"<redacted-url>\",\"IconWeb\":\"<redacted-url>\",\"IconWeb2\":\"<redacted-url>\",\"IconWeb3\":\"<redacted-url>\",\"IconWeb4\":\"<redacted-url>\",\"IconWeb5\":\"<redacted-url>\"}, {\"OilName\":\"Gasohol 95 S EVO\",\"PriceYesterday\":38.19,\"PriceToday\":38.19,\"PriceTomorrow\":38.19,\"PriceDifYesterday\":0.00,\"PriceDifTomorrow\":0.00,\"Icon\":\"<redacted-url>\",\"IconWeb\":\"<redacted-url>\",\"IconWeb2\":\"<redacted-url>\",\"IconWeb3\":\"<redacted-url>\",\"IconWeb4\":\"<redacted-url>\",\"IconWeb5\":\"<redacted-url>\"}]",
+      "GasList": null
+    }
+  ]
+}
