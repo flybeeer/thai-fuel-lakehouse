@@ -1,0 +1,25 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: >
+      Iceberg tables written by the dlt sources in ingestion/ (ADR-004). There is no catalog,
+      so each table is read by scanning its directory.
+    config:
+      meta:
+        external_location: >-
+          iceberg_scan('{{ env_var('LAKEHOUSE_DUCKDB_ROOT') }}/bronze/{name}',
+          allow_moved_paths := true)
+    tables:
+      - name: brent_daily
+        description: Brent crude futures (BZ=F) daily bars from Yahoo Finance, upserted on (symbol, trade_date).
+      - name: bot_fx_daily
+        description: Bank of Thailand USD/THB daily reference rate, upserted on rate_date.
+      - name: bangchak_price_snapshot
+        description: >
+          Bangchak pump prices as fetched once a day, upserted on (snapshot_date, product_name).
+          The source API is unofficial; ingestion/bangchak.py validates its schema.
+      - name: eppo_retail_price_monthly
+        description: >
+          EPPO Bangkok retail prices (P09.xls), monthly min / weighted average / max per
+          product, upserted on (price_month, product_code). See ADR-005.

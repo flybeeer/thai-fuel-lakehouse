@@ -1,6 +1,6 @@
 [sqlfluff]
 dialect = duckdb
-# Switch to the dbt templater once the dbt project exists (week 3).
+# The jinja templater stubs ref/source/config, so linting needs no dbt profile or warehouse.
 templater = jinja
 max_line_length = 100
 

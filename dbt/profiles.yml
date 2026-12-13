@@ -1,0 +1,22 @@
+# Run through `python -m transform.build`, which sets both variables (ADR-006).
+lakehouse:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      # Rebuilt from bronze on every run; nothing in it needs to survive.
+      path: "{{ env_var('LAKEHOUSE_DUCKDB_FILE') }}"
+      threads: 1
+      extensions:
+        - httpfs
+        - iceberg
+      settings:
+        # Safe with one writer per table (ADR-004).
+        unsafe_enable_version_guessing: true
+        # Dates derived from UTC timestamps must not depend on the machine running dbt.
+        TimeZone: UTC
+      plugins:
+        - module: transform.dbt_plugin
+          alias: lakehouse_gcs
+          config:
+            warehouse: "{{ env_var('LAKEHOUSE_DUCKDB_ROOT') }}"

@@ -41,3 +41,16 @@ def test_warehouse_url_without_settings_fails(monkeypatch):
     monkeypatch.delenv("LAKEHOUSE_BUCKET", raising=False)
     with pytest.raises(RuntimeError, match="LAKEHOUSE_BUCKET"):
         lake.warehouse_url()
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("file:///C:/data/wh/bronze/t", "C:/data/wh/bronze/t"),
+        ("file:///srv/wh/bronze/t", "/srv/wh/bronze/t"),
+        ("gs://bucket/bronze/t", "gs://bucket/bronze/t"),
+        ("C:/data/wh", "C:/data/wh"),
+    ],
+)
+def test_duckdb_path_keeps_absolute_paths_absolute(url, expected):
+    assert lake.duckdb_path(url) == expected
