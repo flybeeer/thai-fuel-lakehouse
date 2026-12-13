@@ -4,7 +4,7 @@ Creates, in project `thai-fuel-lakehouse`:
 
 - bucket `thai-fuel-lakehouse-data` in `us-central1` (Always Free region), public access blocked, with `bronze/`, `silver/` and `gold/` prefixes
 - service account `lakehouse-pipeline` with `roles/storage.objectUser` on that bucket only
-- the Storage and IAM APIs
+- the Storage, IAM and IAM Credentials APIs (the last one is needed for impersonation)
 
 No service account key is created.
 
@@ -34,4 +34,5 @@ gcloud auth application-default login \
 ## Cost notes
 
 - The region is validated to `us-central1`, `us-east1` or `us-west1`; other regions are not free.
-- Versioning is off because Iceberg keeps its own snapshots.
+- Versioning and soft delete are off because Iceberg keeps its own snapshots; both would bill
+  replaced files as storage.

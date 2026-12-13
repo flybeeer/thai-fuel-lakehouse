@@ -1,6 +1,6 @@
 # ADR-001: Apache Iceberg as the table format
 
-Status: Proposed. Confirm or supersede after the week-2 catalog spike (timebox: 2 hours).
+Status: Accepted (week-2 spike passed locally; catalog choice in [ADR-004](004-iceberg-catalog-less.md)).
 
 ## Context
 
@@ -21,3 +21,7 @@ Use Apache Iceberg, written with PyIceberg and read by DuckDB's Iceberg extensio
 - Iceberg needs a catalog. Candidates: PyIceberg SQL catalog (SQLite or Postgres) or a managed REST catalog on GCP (BigLake metastore). Pick in the week-2 spike.
 - Fallback if the catalog is not working within the timebox: write Delta (or DuckDB native tables) for weeks 2–5 and migrate later. Record that outcome here.
 - DuckDB Iceberg write support and GCS auth must be verified against current docs before relying on them.
+
+## Spike outcome (week 2)
+
+Iceberg works within the timebox, so the Delta/DuckDB-native fallback is not needed. Writes go through dlt (not PyIceberg directly) and no catalog service is used; see ADR-004.
