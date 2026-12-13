@@ -1,0 +1,9 @@
+# Architecture decision records
+
+Each ADR is half a page: context, decision, consequences. Status is one of Proposed, Accepted, Superseded.
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [001](001-table-format-iceberg.md) | Apache Iceberg as the table format | Proposed (confirm after the week-2 catalog spike) |
+| [002](002-orchestrator-dagster.md) | Dagster as the orchestrator | Accepted |
+| [003](003-engine-duckdb.md) | DuckDB as the transform engine | Accepted |
