@@ -8,7 +8,9 @@ Checks two write paths against a local warehouse and reads the result back with 
 Each path loads the same batch twice; the row count must not change (idempotency rule).
 Point --warehouse at gs://<bucket>/spike to repeat the check on GCS once Terraform is applied.
 
-    uv run --extra iceberg python scripts/spike_iceberg.py [--warehouse PATH_OR_URI]
+    uv run --extra iceberg python -m scripts.spike_iceberg [--warehouse PATH_OR_URI]
+
+Run it as a module so `ingestion` (shared DuckDB/GCS helpers) is importable.
 """
 
 from __future__ import annotations
@@ -19,8 +21,9 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-import duckdb
 import pyarrow as pa
+
+from ingestion.lake import duckdb_for
 
 ROWS: list[dict[str, Any]] = [
     {"price_date": "2026-12-01", "product": "gasohol_95", "price_thb": 35.05},
@@ -41,8 +44,7 @@ def batch() -> pa.Table:
 
 
 def duckdb_count(metadata_location: str) -> int:
-    con = duckdb.connect()
-    con.execute("install iceberg; load iceberg;")
+    con = duckdb_for(metadata_location)
     return con.execute("select count(*) from iceberg_scan(?)", [metadata_location]).fetchone()[0]
 
 
@@ -55,8 +57,7 @@ def duckdb_count_table_dir(table_dir: str) -> int:
     """
     local_prefix = "file:///"
     path = table_dir.removeprefix(local_prefix) if table_dir.startswith(local_prefix) else table_dir
-    con = duckdb.connect()
-    con.execute("install iceberg; load iceberg; set unsafe_enable_version_guessing = true;")
+    con = duckdb_for(path)
     query = "select count(*) from iceberg_scan(?, allow_moved_paths := true)"
     return con.execute(query, [path]).fetchone()[0]
 

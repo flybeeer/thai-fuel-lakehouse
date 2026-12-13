@@ -1,6 +1,6 @@
 # ADR-004: Iceberg without a catalog service (dlt-managed tables, DuckDB directory scans)
 
-Status: Accepted, pending a repeat of the spike on GCS (`scripts/spike_iceberg.py --warehouse gs://...`).
+Status: Accepted. Verified on GCS on 2026-12-13.
 
 ## Context
 
@@ -27,4 +27,11 @@ select * from iceberg_scan('<table dir>', allow_moved_paths := true);
 - Version guessing picks the newest metadata file, which is only safe with one writer per table. This matches ADR-003; the orchestrator must keep enforcing it.
 - On Windows, dlt writes `file://C:/...` URIs into local metadata; `allow_moved_paths` works around it. Not an issue on `gs://`.
 - dlt's own `sql_client` views fail on local Windows warehouses for the same reason; read through DuckDB directly.
-- Still to verify on GCS once Terraform is applied: dlt write with impersonated ADC, and DuckDB GCS auth without HMAC keys (check current DuckDB docs for the credential-chain GCS secret).
+- DuckDB reads GCS with a bearer-token secret built from Application Default Credentials (`ingestion.lake.duckdb_for`). Its `credential_chain` provider only reads AWS credentials and fails without `~/.aws/config`, and HMAC keys are ruled out (no long-lived keys). The token lasts about an hour, so each job opens its own connection.
+
+## Verification on GCS (2026-12-13)
+
+Run as the `lakehouse-pipeline` service account through `gcloud auth application-default login --impersonate-service-account`, DuckDB 2.0.1, dlt 1.33:
+
+- `python -m scripts.spike_iceberg --warehouse gs://thai-fuel-lakehouse-data/spike`: both paths write with impersonated ADC and keep 3 rows after the second run; DuckDB reads both.
+- `python -m ingestion.brent` twice into `gs://thai-fuel-lakehouse-data/bronze/brent_daily`: 20 rows for 20 trading days. Yahoo had revised the 2026-12-11 close between the morning fixture (84.77) and the load (83.04), which the upsert picked up.

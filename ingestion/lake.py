@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,8 @@ import duckdb
 
 BRONZE_DATASET = "bronze"
 LOCAL_PREFIX = "file:///"
+GCS_PREFIX = "gs://"
+GCS_SCOPE = "https://www.googleapis.com/auth/devstorage.read_write"
 
 
 def warehouse_url() -> str:
@@ -37,6 +40,36 @@ def table_dir(warehouse: str, table: str, dataset: str = BRONZE_DATASET) -> str:
     return f"{warehouse.rstrip('/')}/{dataset}/{table}"
 
 
+def adc_access_token() -> str:
+    """Short-lived OAuth token from Application Default Credentials.
+
+    Locally that is the impersonated pipeline service account, in CI workload identity, so no
+    key or HMAC secret exists anywhere. DuckDB's credential_chain provider only reads AWS
+    credentials, which is why the token is passed explicitly.
+    """
+    import google.auth
+    import google.auth.transport.requests
+
+    credentials, _ = google.auth.default(scopes=[GCS_SCOPE])
+    credentials.refresh(google.auth.transport.requests.Request())
+    return credentials.token
+
+
+def duckdb_for(
+    location: str, token: Callable[[], str] = adc_access_token
+) -> duckdb.DuckDBPyConnection:
+    """DuckDB connection with the iceberg extension, and GCS access when ``location`` needs it.
+
+    The token lasts about an hour; open a new connection per job rather than keeping one.
+    """
+    con = duckdb.connect()
+    con.execute("install iceberg; load iceberg; set unsafe_enable_version_guessing = true;")
+    if location.startswith(GCS_PREFIX):
+        con.execute("install httpfs; load httpfs;")
+        con.execute("create secret lakehouse_gcs (type gcs, bearer_token ?)", [token()])
+    return con
+
+
 def read_table_dir(directory: str, order_by: str | None = None) -> list[dict[str, Any]]:
     """Read a catalog-less Iceberg table with DuckDB, the same way dbt models will.
 
@@ -44,8 +77,7 @@ def read_table_dir(directory: str, order_by: str | None = None) -> list[dict[str
     allow_moved_paths also fixes the file://C:/ URIs dlt writes on Windows.
     """
     path = directory.removeprefix(LOCAL_PREFIX)
-    con = duckdb.connect()
-    con.execute("install iceberg; load iceberg; set unsafe_enable_version_guessing = true;")
+    con = duckdb_for(path)
     query = "select * from iceberg_scan(?, allow_moved_paths := true)"
     if order_by:
         query += f" order by {order_by}"
