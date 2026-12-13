@@ -5,6 +5,7 @@ dlt sources that load raw source data into bronze Iceberg tables (ADR-004: no ca
 | Module | Table | Key | Run |
 | --- | --- | --- | --- |
 | `brent.py` | `bronze/brent_daily` | `symbol`, `trade_date` | `uv run python -m ingestion.brent --period 1mo` |
+| `bot_fx.py` | `bronze/bot_fx_daily` | `rate_date` | `uv run python -m ingestion.bot_fx --days 30` (backfill: `--start 2020-01-01`) |
 
 Shared pieces:
 

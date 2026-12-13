@@ -90,7 +90,8 @@ terraform init ; terraform validate ; terraform plan
 - **Week 1 (done):** skeleton, Terraform and ADRs merged in PR #1.
 - **Week 2 (in progress, branch `week2-ingestion`, pushed, no PR yet; open the PR when the dlt sources are done):** Iceberg catalog spike done locally. ADR-001 accepted; ADR-004 picks dlt `filesystem` + `table_format="iceberg"` with no catalog service, read by DuckDB `iceberg_scan(<dir>, allow_moved_paths := true)`. Idempotency test in `tests/test_iceberg_idempotency.py`.
 - **GCP (2026-12-13):** Terraform applied (bucket, `lakehouse-pipeline` SA, IAM Credentials API, soft delete off). User has TokenCreator on the SA and ADC impersonates it. ADR-004 verified on GCS; DuckDB authenticates with an ADC bearer token (`ingestion.lake.duckdb_for`). `bronze/brent_daily` is loaded in the bucket. `gs://thai-fuel-lakehouse-data/spike/` holds spike tables and can be deleted.
-- **Open:** BOT API endpoint and auth header not verified. EPPO download format unknown. No `.env` yet (runs pass `LAKEHOUSE_BUCKET` in the environment).
-- **Blocked on the user:** fill `.env` and run the source spike for `bot_fx` and `bangchak`; save one EPPO file as `tests/fixtures/eppo_sample.*`.
+- **BOT FX (2026-12-13):** BOT API gateway (since 2025-09-17) verified: `Stat-ReferenceRate/v2/DAILY_REF_RATE/`, raw key in `Authorization`, params `start_period`/`end_period`, 200 calls/hour. Portal app `thai-fuel-lakehouse` holds the key; `.env` exists locally. `ingestion/bot_fx.py` loads `bronze/bot_fx_daily` (19 rows in GCS); no historical backfill yet.
+- **Open:** EPPO download format unknown.
+- **Blocked on the user:** Bangchak endpoint in `.env` and `spike_sources.py bangchak`; one EPPO file as `tests/fixtures/eppo_sample.*`.
 - **Done in week 2:** Brent source (`ingestion/brent.py`, `bronze/brent_daily`, upsert on `symbol, trade_date`) with contract and load-twice tests on `tests/fixtures/brent.json`. Shared `ingestion/contracts.py` and `ingestion/lake.py` are the template for the other sources.
-- **Next:** BOT FX and Bangchak sources on the same template once their fixtures exist; EPPO backfill.
+- **Next:** Bangchak source once its fixture exists; EPPO backfill; BOT FX backfill to match EPPO history.

@@ -65,8 +65,9 @@ def fetch_bot_fx() -> dict[str, Any]:
     key = require("BOT_API_KEY")
     end = date.today()
     start = end - timedelta(days=14)
-    params = {"start_period": start.isoformat(), "end_period": end.isoformat(), "currency": "USD"}
-    # The BOT portal has changed its auth header before; adjust here if the request is rejected.
+    # DAILY_REF_RATE is USD/THB only, so it takes no currency parameter.
+    params = {"start_period": start.isoformat(), "end_period": end.isoformat()}
+    # Gateway since 2025-09-17: the raw key goes in Authorization, no "Bearer" prefix.
     headers = {"Authorization": key, "accept": "application/json"}
     response = httpx.get(url, params=params, headers=headers, timeout=TIMEOUT)
     response.raise_for_status()
