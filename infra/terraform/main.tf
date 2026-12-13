@@ -6,6 +6,8 @@ resource "google_project_service" "apis" {
   for_each = toset([
     "storage.googleapis.com",
     "iam.googleapis.com",
+    # Needed to mint tokens when impersonating the pipeline service account (no keys).
+    "iamcredentials.googleapis.com",
   ])
 
   service            = each.value
@@ -25,6 +27,12 @@ resource "google_storage_bucket" "lakehouse" {
   # against the free storage quota.
   versioning {
     enabled = false
+  }
+
+  # Soft delete would keep every file Iceberg replaces for 7 days and bill it as storage;
+  # Iceberg snapshots already give us recovery, so turn it off to stay inside the free quota.
+  soft_delete_policy {
+    retention_duration_seconds = 0
   }
 
   lifecycle_rule {

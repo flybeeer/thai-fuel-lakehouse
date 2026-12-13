@@ -227,6 +227,9 @@ __marimo__/
 .terraform/
 *.tfstate
 *.tfstate.*
+# Saved plans can hold sensitive values
+tfplan
+*.tfplan
 *.tfvars
 !*.tfvars.example
 crash.log
