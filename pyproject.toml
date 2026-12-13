@@ -9,11 +9,12 @@ dependencies = [
     "duckdb>=2.0",
     "httpx>=0.27",
     "python-dotenv>=1.0",
+    "yfinance>=0.2",
 ]
 
 [project.optional-dependencies]
-# Only needed by scripts/spike_sources.py for the Brent sample.
-spike = ["yfinance>=0.2"]
+# Kept so the documented spike command still works; yfinance is now a core dependency.
+spike = []
 # Only needed by scripts/spike_iceberg.py for the PyIceberg SQL catalog comparison.
 iceberg = ["pyiceberg[sql-sqlite]>=0.12"]
 
