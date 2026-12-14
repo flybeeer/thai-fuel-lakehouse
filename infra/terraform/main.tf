@@ -8,6 +8,8 @@ resource "google_project_service" "apis" {
     "iam.googleapis.com",
     # Needed to mint tokens when impersonating the pipeline service account (no keys).
     "iamcredentials.googleapis.com",
+    # Security Token Service: swaps GitHub's OIDC token for a Google token (github_actions.tf).
+    "sts.googleapis.com",
   ])
 
   service            = each.value
