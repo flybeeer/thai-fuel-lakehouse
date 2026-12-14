@@ -1,0 +1,4 @@
+# dbt build output and installed packages; only the project's own SQL is linted.
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
