@@ -1,0 +1,128 @@
+version: 2
+
+models:
+  - name: brent_daily
+    description: Brent crude futures (BZ=F) daily bars in USD per barrel, one row per trading day.
+    data_tests:
+      - unique_key:
+          arguments:
+            columns: [symbol, trade_date]
+    columns:
+      - name: trade_date
+        data_type: date
+        constraints: [{type: not_null}]
+      - name: symbol
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: open_usd_per_bbl
+        data_type: double
+      - name: high_usd_per_bbl
+        data_type: double
+      - name: low_usd_per_bbl
+        data_type: double
+      - name: close_usd_per_bbl
+        data_type: double
+        constraints: [{type: not_null}]
+        data_tests:
+          - within_range:
+              arguments: {min_value: 5, max_value: 300}
+      - name: contracts_traded
+        data_type: bigint
+      - name: fetched_at_utc
+        data_type: timestamp with time zone
+
+  - name: usd_thb_daily
+    description: Bank of Thailand USD/THB reference rate (baht per US dollar), one row per business day.
+    columns:
+      - name: rate_date
+        data_type: date
+        constraints: [{type: not_null}]
+        data_tests: [unique]
+      - name: thb_per_usd
+        data_type: double
+        constraints: [{type: not_null}]
+        data_tests:
+          - within_range:
+              arguments: {min_value: 20, max_value: 60}
+      - name: source_last_updated
+        data_type: date
+      - name: fetched_at_utc
+        data_type: timestamp with time zone
+
+  - name: eppo_retail_price_monthly
+    description: >
+      EPPO Bangkok retail prices per month and product: minimum, weighted average and maximum
+      of the daily prices, in the product's unit.
+    data_tests:
+      - unique_key:
+          arguments:
+            columns: [price_month, product_code]
+    columns:
+      - name: price_month
+        description: First day of the month.
+        data_type: date
+        constraints: [{type: not_null}]
+      - name: product_code
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: fuel_group
+        data_type: varchar
+        data_tests: [not_null]
+      - name: product_header
+        data_type: varchar
+      - name: unit
+        data_type: varchar
+        data_tests: [not_null]
+      - name: min_thb
+        data_type: double
+        data_tests:
+          - within_range:
+              arguments: {min_value: 1, max_value: 100}
+      - name: wavg_thb
+        data_type: double
+        data_tests:
+          - within_range:
+              arguments: {min_value: 1, max_value: 100}
+      - name: max_thb
+        data_type: double
+        data_tests:
+          - within_range:
+              arguments: {min_value: 1, max_value: 100}
+      - name: source_file
+        data_type: varchar
+      - name: fetched_at_utc
+        data_type: timestamp with time zone
+
+  - name: bangchak_pump_price_history
+    description: >
+      Type 2 history of Bangchak pump prices in THB per litre. A row covers
+      [valid_from, valid_to); valid_to is null for the latest known price. Derived from the
+      daily snapshots in bronze, so valid_from is the first fetch day that showed the price.
+    data_tests:
+      - unique_key:
+          arguments:
+            columns: [product_name, valid_from]
+    columns:
+      - name: product_name
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: price_thb_per_litre
+        data_type: double
+        constraints: [{type: not_null}]
+        data_tests:
+          - within_range:
+              arguments: {min_value: 5, max_value: 100}
+      - name: valid_from
+        data_type: date
+        constraints: [{type: not_null}]
+      - name: last_seen_on
+        description: Last fetch day that still showed this price.
+        data_type: date
+        constraints: [{type: not_null}]
+      - name: first_seen_oil_price_id
+        description: Bangchak's announcement id on the first day the price was seen.
+        data_type: bigint
+      - name: valid_to
+        data_type: date
+      - name: is_latest
+        data_type: boolean

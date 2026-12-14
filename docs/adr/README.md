@@ -9,3 +9,4 @@ Each ADR is half a page: context, decision, consequences. Status is one of Propo
 | [003](003-engine-duckdb.md) | DuckDB as the transform engine | Accepted |
 | [004](004-iceberg-catalog-less.md) | Iceberg without a catalog service | Accepted |
 | [005](005-eppo-history-from-workbook.md) | EPPO history from a hand-downloaded workbook, monthly grain | Accepted |
+| [006](006-dbt-write-audit-publish.md) | dbt on a throwaway DuckDB file, published to Iceberg after tests pass | Accepted |

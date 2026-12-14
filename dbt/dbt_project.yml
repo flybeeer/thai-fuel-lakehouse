@@ -1,0 +1,35 @@
+name: thai_fuel_lakehouse
+version: "0.1.0"
+config-version: 2
+profile: lakehouse
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  thai_fuel_lakehouse:
+    silver:
+      +schema: silver
+      +materialized: table
+      +contract:
+        enforced: true
+      # transform.publish copies models with this flag to <warehouse>/silver/<model> as Iceberg
+      # after every test has passed (ADR-006).
+      +meta:
+        publish: iceberg
+    gold:
+      +schema: gold
+      +materialized: table
+      +contract:
+        enforced: true
+      +meta:
+        publish: iceberg
+
+vars:
+  # One US oil barrel, used to put Brent on the same per-litre basis as pump prices.
+  litres_per_barrel: 158.987294928

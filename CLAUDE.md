@@ -25,6 +25,8 @@ uv run pytest                             # tests
 uv run ruff check . ; uv run ruff format .
 uv run pre-commit run --all-files         # ruff, sqlfluff, terraform fmt, secret checks
 uv run --extra spike python scripts\spike_sources.py [bangchak|bot_fx|brent]
+uv run python -m transform.build [--no-publish] [--select ...]   # dbt build, then publish silver + gold
+uv run python -m transform.build --freshness                      # dbt source freshness on bronze
 ```
 
 Terraform (`infra/terraform`), run by the user, never applied by Claude:
@@ -66,6 +68,7 @@ terraform init ; terraform validate ; terraform plan
 | --- | --- |
 | `ingestion/` | dlt sources and pipelines |
 | `dbt/` | dbt project |
+| `transform/` | dbt runner, publish to Iceberg, dbt-duckdb GCS plugin |
 | `orchestration/` | Dagster definitions |
 | `streaming/` | Kafka producers, AIS bridge, consumer |
 | `infra/terraform/` | GCS bucket, service account |
@@ -88,10 +91,12 @@ terraform init ; terraform validate ; terraform plan
 ## Status
 
 - **Week 1 (done):** skeleton, Terraform and ADRs merged in PR #1.
-- **Week 2 (in progress, branch `week2-ingestion`, pushed, no PR yet; open the PR when the dlt sources are done):** Iceberg catalog spike done locally. ADR-001 accepted; ADR-004 picks dlt `filesystem` + `table_format="iceberg"` with no catalog service, read by DuckDB `iceberg_scan(<dir>, allow_moved_paths := true)`. Idempotency test in `tests/test_iceberg_idempotency.py`.
+- **Week 2 (done, merged in PR #2):** Iceberg catalog spike done locally. ADR-001 accepted; ADR-004 picks dlt `filesystem` + `table_format="iceberg"` with no catalog service, read by DuckDB `iceberg_scan(<dir>, allow_moved_paths := true)`. Idempotency test in `tests/test_iceberg_idempotency.py`.
 - **GCP (2026-12-13):** Terraform applied (bucket, `lakehouse-pipeline` SA, IAM Credentials API, soft delete off). User has TokenCreator on the SA and ADC impersonates it. ADR-004 verified on GCS; DuckDB authenticates with an ADC bearer token (`ingestion.lake.duckdb_for`). `bronze/brent_daily` is loaded in the bucket. `gs://thai-fuel-lakehouse-data/spike/` holds spike tables and can be deleted.
 - **BOT FX (2026-12-13):** BOT API gateway (since 2025-09-17) verified: `Stat-ReferenceRate/v2/DAILY_REF_RATE/`, raw key in `Authorization`, params `start_period`/`end_period`, at most 31 days per request (undocumented), 200 calls/hour. Portal app `thai-fuel-lakehouse` holds the key; `.env` exists locally. `ingestion/bot_fx.py` loads `bronze/bot_fx_daily` in 31-day requests paced 19 s apart, one Iceberg commit per calendar year. Backfilled 2003-01-02 to 2026-12-11: 5,838 rows, one per business day (241-247 a year), no duplicates or nulls, about 1.5 h.
 - **Bangchak (2026-12-13):** endpoint in `.env`. `OilList` is JSON inside a string; `PriceDif*` fields disagree with prices and are not loaded. `ingestion/bangchak.py` loads `bronze/bangchak_price_snapshot` keyed by fetch day + product (8 rows in GCS); silver must derive effective dates (SCD2). Tests use the committed URL-redacted fixture `bangchak_redacted.json`.
 - **EPPO (2026-12-13):** ADR-005. `P09.xls` (Bangkok retail, monthly min/wavg/max, 2003-01 to 2026-11) downloaded by hand to `data/eppo/`; eppo.go.th returns 403 to scripts. `ingestion/eppo.py` loaded 3,500 rows into `bronze/eppo_retail_price_monthly`.
 - **Done in week 2:** Brent source (`ingestion/brent.py`, `bronze/brent_daily`, upsert on `symbol, trade_date`) with contract and load-twice tests on `tests/fixtures/brent.json`. Shared `ingestion/contracts.py` and `ingestion/lake.py` are the template for the other sources.
-- **Next:** open the week-2 PR. Then week 3: dbt silver.
+- **Week 3 (in progress, branch `week3-dbt-silver`):** ADR-006 write-audit-publish: `python -m transform.build` runs `dbt build` (subprocess) on a fresh DuckDB file reading bronze via `iceberg_scan`, then dlt replaces `<warehouse>/silver/<model>` as Iceberg only if every test passed. Silver: `brent_daily`, `usd_thb_daily`, `eppo_retail_price_monthly` (units from seed `products`), `bangchak_pump_price_history` (SCD2 derived from bronze snapshots, not a dbt snapshot; `last_seen_on` bounds the latest price). Contracts enforced; published to GCS on 2026-12-13. EPPO min/wavg/max order test warns (33 source rows break it). dbt-core pinned <1.12 (install-time download fails SSL). `tests/test_transform.py` runs dbt offline (~100 s).
+- **Gold (2026-12-14, same branch):** `dim_product` (seeds `products` + `bangchak_products`; `gasoline_98_premium` is Bangchak-only), `fct_pump_price_daily` (day × Bangchak product, as-of USD/THB and Brent, Brent in THB/litre), `fct_retail_price_monthly` (EPPO since 2003 with monthly FX and Brent). Brent bronze backfilled with `--period max`: 4,824 days from 2007-07-30. Source freshness configured; all fresh on 2026-12-14. Published to `gs://thai-fuel-lakehouse-data/gold/`. The Bangchak-to-EPPO name mapping is a judgment call; check it against Bangchak's product pages.
+- **Next:** open the week-3/4 PR. Week 5: Dagster assets and schedule (daily Bangchak, BOT, Brent loads, then `transform.build`, then freshness); move LINE bot to read gold.

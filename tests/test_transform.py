@@ -1,0 +1,217 @@
+"""dbt builds silver and gold from fixture-loaded bronze; tests gate the publish to Iceberg.
+
+These run dbt in a subprocess against a local warehouse, so they take a few seconds each but
+stay offline.
+"""
+
+import copy
+import json
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from ingestion import bangchak, bot_fx, brent, eppo
+from ingestion.lake import read_table_dir, table_dir
+from transform.build import BuildFailedError, Paths, check_freshness, run
+from transform.publish import Model, publishable_models
+
+FIXTURES = Path(__file__).parent / "fixtures"
+FETCHED_AT = datetime(2026, 12, 13, 0, 0, tzinfo=UTC)
+LITRES_PER_BARREL = 158.987294928
+PRODUCTS_SEED = Path(__file__).parent.parent / "dbt" / "seeds" / "products.csv"
+
+
+def payload(name):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))["payload"]
+
+
+def load_bronze(warehouse, pipelines, bot_payload=None, fetched_at=FETCHED_AT):
+    brent.load(payload("brent.json"), warehouse, fetched_at, pipelines)
+    bot_fx.load(bot_payload or payload("bot_fx.json"), warehouse, fetched_at, pipelines)
+    bangchak.load(payload("bangchak_redacted.json"), warehouse, fetched_at, pipelines)
+    eppo.load(payload("eppo_p09_sample.json"), "P09.xls", warehouse, fetched_at, pipelines)
+
+
+def silver(warehouse, table, order_by=None):
+    return read_table_dir(table_dir(warehouse, table, "silver"), order_by)
+
+
+def gold(warehouse, table, order_by=None):
+    return read_table_dir(table_dir(warehouse, table, "gold"), order_by)
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    """Bronze from every fixture, built and published twice to show the publish is idempotent."""
+    root = tmp_path_factory.mktemp("silver")
+    warehouse = (root / "warehouse").as_uri()
+    pipelines = root / "dlt"
+    load_bronze(warehouse, pipelines)
+    run(warehouse, Paths.under(root / "dbt"), pipelines_dir=pipelines)
+    run(warehouse, Paths.under(root / "dbt"), pipelines_dir=pipelines)
+    return warehouse
+
+
+def test_publishable_models_follow_meta_flag():
+    manifest = {
+        "nodes": {
+            "model.p.b": node("model", "silver", "b", {"publish": "iceberg"}),
+            "model.p.a": node("model", "silver", "a", {"publish": "iceberg"}),
+            "model.p.private": node("model", "silver", "private", {}),
+            "seed.p.s": node("seed", "main", "s", {"publish": "iceberg"}),
+        }
+    }
+    assert publishable_models(manifest) == [Model("silver", "a"), Model("silver", "b")]
+
+
+def node(resource_type, schema, alias, meta):
+    return {
+        "resource_type": resource_type,
+        "schema": schema,
+        "alias": alias,
+        "config": {"meta": meta},
+    }
+
+
+@pytest.mark.parametrize(
+    ("table", "bronze_table"),
+    [
+        ("brent_daily", brent.TABLE),
+        ("usd_thb_daily", bot_fx.TABLE),
+        ("bangchak_pump_price_history", bangchak.TABLE),
+    ],
+)
+def test_one_silver_row_per_bronze_row(built, table, bronze_table):
+    # The fixtures hold one Bangchak snapshot, so its history has one row per product. Running
+    # build and publish twice must not double anything.
+    assert len(silver(built, table)) == len(read_table_dir(table_dir(built, bronze_table)))
+
+
+def test_eppo_units_come_from_the_seed(built):
+    rows = silver(built, "eppo_retail_price_monthly")
+    units = {row["product_code"]: row["unit"] for row in rows}
+    assert units["lpg_cooking"] == "THB/kg"
+    assert units["lpg_auto"] == "THB/litre"
+    assert units["gasohol_95_e10"] == "THB/litre"
+    assert len(rows) == len(read_table_dir(table_dir(built, eppo.TABLE)))
+
+
+def test_silver_renames_carry_units(built):
+    [row] = [r for r in silver(built, "brent_daily") if r["trade_date"] == date(2026, 11, 12)]
+    assert row["close_usd_per_bbl"] == 95.82
+    assert set(silver(built, "usd_thb_daily")[0]) == {
+        "rate_date",
+        "thb_per_usd",
+        "source_last_updated",
+        "fetched_at_utc",
+    }
+
+
+def test_dim_product_lists_every_seeded_code(built):
+    rows = gold(built, "dim_product")
+    seeded = PRODUCTS_SEED.read_text(encoding="utf-8").split()[1:]
+    assert len(rows) == len(seeded)
+    flags = {row["product_code"]: (row["in_eppo"], row["in_bangchak"]) for row in rows}
+    assert flags["gasoline_98_premium"] == (False, True)
+    assert flags["lpg_cooking"] == (True, False)
+    assert flags["diesel_b7"] == (True, True)
+
+
+def test_daily_fact_converts_brent_with_that_days_rate(built):
+    rows = gold(built, "fct_pump_price_daily")
+    assert {row["product_code"] for row in rows} >= {"diesel_b7", "gasohol_95_e10"}
+    for row in rows:
+        assert row["fx_rate_date"] <= row["price_date"]
+        assert row["brent_trade_date"] <= row["price_date"]
+        expected = row["brent_usd_per_bbl"] * row["thb_per_usd"] / LITRES_PER_BARREL
+        assert row["brent_thb_per_litre"] == pytest.approx(expected)
+        gap = row["pump_price_thb_per_litre"] - expected
+        assert row["pump_minus_brent_thb_per_litre"] == pytest.approx(gap)
+
+
+def test_monthly_fact_keeps_every_eppo_row_and_skips_gap_for_kg(built):
+    rows = gold(built, "fct_retail_price_monthly")
+    assert len(rows) == len(silver(built, "eppo_retail_price_monthly"))
+    for row in rows:
+        if row["unit"] == "THB/kg":
+            assert row["retail_minus_brent_thb_per_litre"] is None
+
+
+def test_stale_sources_fail_freshness(tmp_path):
+    warehouse = (tmp_path / "warehouse").as_uri()
+    stale = datetime.now(UTC) - timedelta(days=10)
+    load_bronze(warehouse, tmp_path / "dlt", fetched_at=stale)
+    assert check_freshness(warehouse, Paths.under(tmp_path / "dbt")) != 0
+
+
+def snapshot(base, day, price_today):
+    """The fixture payload as if fetched on ``day``, with one product's price changed."""
+    changed = copy.deepcopy(base)
+    changed[0]["OilDateNow"] = day.strftime("%d/%m/%Y")
+    items = json.loads(changed[0]["OilList"])
+    items[0]["PriceToday"] = price_today
+    changed[0]["OilList"] = json.dumps(items)
+    return changed, items[0]["OilName"].strip()
+
+
+def test_bangchak_history_collapses_unchanged_days(tmp_path):
+    warehouse = (tmp_path / "warehouse").as_uri()
+    pipelines = tmp_path / "dlt"
+    load_bronze(warehouse, pipelines)
+    base = payload("bangchak_redacted.json")
+    days = [date(2026, 12, 14), date(2026, 12, 15), date(2026, 12, 16), date(2026, 12, 18)]
+    prices = [30.0, 30.0, 31.5, 30.0]  # unchanged, then a rise, then back after a missed day
+    for day, price in zip(days, prices, strict=True):
+        changed, product = snapshot(base, day, price)
+        bangchak.load(changed, warehouse, FETCHED_AT, pipelines)
+
+    run(warehouse, Paths.under(tmp_path / "dbt"), pipelines_dir=pipelines)
+
+    history = [
+        (
+            row["price_thb_per_litre"],
+            row["valid_from"],
+            row["valid_to"],
+            row["last_seen_on"],
+            row["is_latest"],
+        )
+        for row in silver(warehouse, "bangchak_pump_price_history", "valid_from")
+        if row["product_name"] == product
+    ]
+    fixture_price = bangchak.to_bronze(base, FETCHED_AT)[0]["price_today_thb"]
+    assert history == [
+        (fixture_price, date(2026, 12, 13), date(2026, 12, 14), date(2026, 12, 13), False),
+        (30.0, date(2026, 12, 14), date(2026, 12, 16), date(2026, 12, 15), False),
+        (31.5, date(2026, 12, 16), date(2026, 12, 18), date(2026, 12, 16), False),
+        (30.0, date(2026, 12, 18), None, date(2026, 12, 18), True),
+    ]
+
+    # Gold has one row per day: the missed 17th keeps the 16th's price, and nothing runs past
+    # the last day a price was seen.
+    daily = [
+        (row["price_date"], row["pump_price_thb_per_litre"])
+        for row in gold(warehouse, "fct_pump_price_daily", "price_date")
+        if row["bangchak_product_name"] == product
+    ]
+    assert daily == [
+        (date(2026, 12, 13), fixture_price),
+        (date(2026, 12, 14), 30.0),
+        (date(2026, 12, 15), 30.0),
+        (date(2026, 12, 16), 31.5),
+        (date(2026, 12, 17), 31.5),
+        (date(2026, 12, 18), 30.0),
+    ]
+
+
+def test_failed_test_blocks_publish(tmp_path):
+    # A rate in satang instead of baht breaks the range test; nothing may reach silver.
+    bad = copy.deepcopy(payload("bot_fx.json"))
+    bad["result"]["data"]["data_detail"][0]["rate"] = "3401.4"
+    warehouse = (tmp_path / "warehouse").as_uri()
+    load_bronze(warehouse, tmp_path / "dlt", bot_payload=bad)
+
+    with pytest.raises(BuildFailedError):
+        run(warehouse, Paths.under(tmp_path / "dbt"), pipelines_dir=tmp_path / "dlt")
+
+    assert not (tmp_path / "warehouse" / "silver").exists()

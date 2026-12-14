@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,7 @@ import dlt
 import duckdb
 
 BRONZE_DATASET = "bronze"
-LOCAL_PREFIX = "file:///"
+LOCAL_PREFIX = "file://"
 GCS_PREFIX = "gs://"
 GCS_SCOPE = "https://www.googleapis.com/auth/devstorage.read_write"
 
@@ -40,6 +41,20 @@ def table_dir(warehouse: str, table: str, dataset: str = BRONZE_DATASET) -> str:
     return f"{warehouse.rstrip('/')}/{dataset}/{table}"
 
 
+def duckdb_path(url: str) -> str:
+    """A path DuckDB can open: ``gs://`` URLs as they are, ``file://`` URIs as local paths.
+
+    ``Path.as_uri()`` gives ``file:///C:/x`` on Windows and ``file:///tmp/x`` on Linux, so
+    stripping a fixed ``file:///`` would turn the Linux path relative.
+    """
+    if not url.startswith(LOCAL_PREFIX):
+        return url
+    path = url.removeprefix(LOCAL_PREFIX)
+    if re.match(r"^/[A-Za-z]:", path):
+        path = path[1:]
+    return path
+
+
 def adc_access_token() -> str:
     """Short-lived OAuth token from Application Default Credentials.
 
@@ -65,9 +80,14 @@ def duckdb_for(
     con = duckdb.connect()
     con.execute("install iceberg; load iceberg; set unsafe_enable_version_guessing = true;")
     if location.startswith(GCS_PREFIX):
-        con.execute("install httpfs; load httpfs;")
-        con.execute("create secret lakehouse_gcs (type gcs, bearer_token ?)", [token()])
+        register_gcs_token(con, token())
     return con
+
+
+def register_gcs_token(con: duckdb.DuckDBPyConnection, token: str) -> None:
+    """Let ``con`` read and write ``gs://`` with an OAuth bearer token (see adc_access_token)."""
+    con.execute("install httpfs; load httpfs;")
+    con.execute("create or replace secret lakehouse_gcs (type gcs, bearer_token ?)", [token])
 
 
 def read_table_dir(directory: str, order_by: str | None = None) -> list[dict[str, Any]]:
@@ -76,7 +96,7 @@ def read_table_dir(directory: str, order_by: str | None = None) -> list[dict[str
     Version guessing picks the newest metadata file; safe because each table has one writer.
     allow_moved_paths also fixes the file://C:/ URIs dlt writes on Windows.
     """
-    path = directory.removeprefix(LOCAL_PREFIX)
+    path = duckdb_path(directory)
     con = duckdb_for(path)
     query = "select * from iceberg_scan(?, allow_moved_paths := true)"
     if order_by:

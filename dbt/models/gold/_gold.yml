@@ -1,0 +1,117 @@
+version: 2
+
+models:
+  - name: dim_product
+    description: Fuel products across EPPO and Bangchak, keyed by product_code.
+    columns:
+      - name: product_code
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests: [unique]
+      - name: fuel_group
+        data_type: varchar
+      - name: unit
+        description: THB/litre or THB/kg (household and industrial LPG).
+        data_type: varchar
+      - name: in_eppo
+        description: EPPO reports a monthly Bangkok retail price for it.
+        data_type: boolean
+      - name: in_bangchak
+        description: Bangchak sells it under at least one mapped product name.
+        data_type: boolean
+
+  - name: fct_pump_price_daily
+    description: >
+      Bangchak pump price per day and product, with the USD/THB rate and Brent close as of the
+      same day, Brent converted to baht per litre, and the gap between pump price and Brent.
+    data_tests:
+      - unique_key:
+          arguments:
+            columns: [price_date, bangchak_product_name]
+    columns:
+      - name: price_date
+        data_type: date
+        constraints: [{type: not_null}]
+      - name: product_code
+        description: Null when Bangchak uses a name that seeds/bangchak_products.csv lacks.
+        data_type: varchar
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_code
+      - name: bangchak_product_name
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: pump_price_thb_per_litre
+        data_type: double
+        constraints: [{type: not_null}]
+      - name: fx_rate_date
+        description: Business day whose BOT rate is used (the latest on or before price_date).
+        data_type: date
+      - name: thb_per_usd
+        data_type: double
+      - name: brent_trade_date
+        description: Trading day whose Brent close is used (the latest on or before price_date).
+        data_type: date
+      - name: brent_usd_per_bbl
+        data_type: double
+      - name: brent_thb_per_litre
+        data_type: double
+      - name: pump_minus_brent_thb_per_litre
+        description: >
+          Pump price minus crude cost per litre. It covers taxes, the oil fund, refining and
+          retail margins together, not any one of them.
+        data_type: double
+
+  - name: fct_retail_price_monthly
+    description: >
+      EPPO Bangkok retail price per month and product since 2003, with the month's average
+      USD/THB rate and Brent price in USD per barrel and THB per litre.
+    data_tests:
+      - unique_key:
+          arguments:
+            columns: [price_month, product_code]
+    columns:
+      - name: price_month
+        data_type: date
+        constraints: [{type: not_null}]
+      - name: product_code
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_code
+      - name: fuel_group
+        data_type: varchar
+      - name: unit
+        data_type: varchar
+      - name: retail_min_thb
+        data_type: double
+      - name: retail_wavg_thb
+        data_type: double
+      - name: retail_max_thb
+        data_type: double
+      - name: thb_per_usd_avg
+        data_type: double
+      - name: fx_days
+        description: Business days with a BOT rate in the month.
+        data_type: bigint
+      - name: brent_usd_per_bbl_avg
+        description: Null before August 2007, where Yahoo's BZ=F history starts.
+        data_type: double
+      - name: brent_thb_per_litre_avg
+        data_type: double
+        data_tests:
+          - within_range:
+              arguments: {min_value: 1, max_value: 60}
+      - name: brent_days
+        data_type: bigint
+      - name: retail_minus_brent_thb_per_litre
+        description: Retail price minus crude cost per litre; null for products sold by the kg.
+        data_type: double
