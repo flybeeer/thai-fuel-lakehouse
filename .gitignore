@@ -241,8 +241,9 @@ data/
 dbt/target/
 dbt/dbt_packages/
 dbt/logs/
-# Dagster
+# Dagster (dagster dev / job execute without DAGSTER_HOME write a temp home here)
 .dagster/
+.tmp_dagster_home_*/
 
 # Bangchak fixtures can reveal the unofficial endpoint; review before committing
 tests/fixtures/bangchak.json

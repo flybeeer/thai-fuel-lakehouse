@@ -4,7 +4,12 @@
 -- keeps the source's numbers rather than guessing which one is wrong.
 {{ config(severity='warn') }}
 
-select *
+select
+    price_month,
+    product_code,
+    min_thb,
+    wavg_thb,
+    max_thb
 from {{ ref('eppo_retail_price_monthly') }}
 where
     min_thb > wavg_thb + 0.01

@@ -20,3 +20,15 @@ variable "layers" {
   type        = list(string)
   default     = ["bronze", "silver", "gold"]
 }
+
+variable "github_repository" {
+  description = "owner/name of the GitHub repository whose workflows run the pipelines."
+  type        = string
+  default     = "flybeeer/thai-fuel-lakehouse"
+}
+
+variable "github_repository_id" {
+  description = "Numeric id of that repository (gh api repos/OWNER/NAME --jq .id)."
+  type        = string
+  default     = "1492367673"
+}

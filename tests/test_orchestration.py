@@ -1,0 +1,143 @@
+"""Dagster: lineage from the dbt manifest, the daily job's shape, and freshness reporting."""
+
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from dagster import AssetCheckSeverity, AssetKey, AssetSpec, materialize
+
+from ingestion import bangchak, bot_fx, brent, eppo
+from orchestration.assets import (
+    Lakehouse,
+    build_transform_asset,
+    in_dependency_order,
+    transform_specs,
+)
+from orchestration.checks import freshness_results, source_key, stale
+from transform.build import DBT_DIR, Paths, parse
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def key(path: str) -> AssetKey:
+    return AssetKey(path.split("/"))
+
+
+@pytest.fixture(scope="module")
+def manifest(tmp_path_factory):
+    return parse(Paths.under(tmp_path_factory.mktemp("parse")))
+
+
+def test_lineage_follows_dbt_refs_and_sources(manifest):
+    deps = {
+        spec.key.to_user_string(): sorted(dep.asset_key.to_user_string() for dep in spec.deps)
+        for spec in transform_specs(manifest)
+    }
+    assert deps["silver/usd_thb_daily"] == ["bronze/bot_fx_daily"]
+    assert deps["silver/eppo_retail_price_monthly"] == ["bronze/eppo_retail_price_monthly"]
+    assert deps["gold/fct_pump_price_daily"] == [
+        "silver/bangchak_pump_price_history",
+        "silver/brent_daily",
+        "silver/usd_thb_daily",
+    ]
+    # Seeds are files in the repo, not warehouse tables, so they are not dependencies.
+    assert deps["gold/dim_product"] == []
+
+
+def test_specs_come_upstream_first(manifest):
+    seen: set[AssetKey] = set()
+    for spec in transform_specs(manifest):
+        assert all(dep.asset_key in seen or dep.asset_key.path[0] == "bronze" for dep in spec.deps)
+        seen.add(spec.key)
+
+
+def test_dependency_order_is_stable_and_complete():
+    specs = [
+        AssetSpec(key("gold/b"), deps=[key("silver/a")]),
+        AssetSpec(key("silver/a"), deps=[key("bronze/x")]),
+        AssetSpec(key("gold/c"), deps=[key("gold/b"), key("silver/a")]),
+    ]
+    ordered = [spec.key.to_user_string() for spec in in_dependency_order(specs)]
+    assert ordered == ["silver/a", "gold/b", "gold/c"]
+
+
+def test_daily_job_loads_bronze_builds_and_checks():
+    from orchestration.definitions import defs
+
+    job = defs.resolve_job_def("daily")
+    steps = {node.name for node in job.graph.nodes}
+    assert steps == {
+        "bronze__brent_daily",
+        "bronze__bot_fx_daily",
+        "bronze__bangchak_price_snapshot",
+        "dbt_build_and_publish",
+        "bronze_freshness",
+    }
+    # EPPO is loaded by hand: Dagster knows the table but never materializes it.
+    assert not defs.resolve_asset_graph().get(key("bronze/eppo_retail_price_monthly")).is_executable
+
+
+def freshness_json(statuses):
+    return {
+        "results": [
+            {
+                "unique_id": f"source.thai_fuel_lakehouse.bronze.{table}",
+                "status": status,
+                "max_loaded_at": "2026-12-14T00:00:00+00:00",
+                "max_loaded_at_time_ago_in_s": 7200.0,
+            }
+            for table, status in statuses.items()
+        ]
+    }
+
+
+def test_freshness_maps_dbt_status_to_check_severity():
+    results = freshness_results(
+        freshness_json(
+            {"brent_daily": "pass", "bot_fx_daily": "warn", "bangchak_price_snapshot": "error"}
+        )
+    )
+    by_table = {result.asset_key.path[-1]: result for result in results}
+    assert by_table["brent_daily"].passed
+    assert not by_table["bot_fx_daily"].passed
+    assert by_table["bot_fx_daily"].severity == AssetCheckSeverity.WARN
+    assert by_table["bangchak_price_snapshot"].severity == AssetCheckSeverity.ERROR
+    assert by_table["brent_daily"].metadata["hours_since_load"].value == 2.0
+    assert stale(results) == ["bronze/bangchak_price_snapshot"]
+
+
+def test_source_key_drops_project_name():
+    assert source_key("source.thai_fuel_lakehouse.bronze.brent_daily") == key("bronze/brent_daily")
+
+
+def payload(name):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))["payload"]
+
+
+def test_transform_asset_materializes_every_table(manifest, tmp_path):
+    # The whole dbt build and publish, run by Dagster, on fixture-loaded bronze.
+    warehouse = (tmp_path / "warehouse").as_uri()
+    pipelines = tmp_path / "dlt"
+    fetched_at = datetime.now(UTC) - timedelta(hours=1)
+    brent.load(payload("brent.json"), warehouse, fetched_at, pipelines)
+    bot_fx.load(payload("bot_fx.json"), warehouse, fetched_at, pipelines)
+    bangchak.load(payload("bangchak_redacted.json"), warehouse, fetched_at, pipelines)
+    eppo.load(payload("eppo_p09_sample.json"), "P09.xls", warehouse, fetched_at, pipelines)
+
+    shared_file = DBT_DIR / "target" / "lakehouse.duckdb"
+    before = shared_file.stat().st_mtime_ns if shared_file.exists() else None
+
+    transform = build_transform_asset(manifest)
+    result = materialize([transform], resources={"lakehouse": Lakehouse(warehouse=warehouse)})
+
+    # Runs build in a directory of their own: a shared DuckDB file let this very test overwrite
+    # a real run's tables between its build and its publish.
+    after = shared_file.stat().st_mtime_ns if shared_file.exists() else None
+    assert after == before
+
+    assert result.success
+    materialized = {
+        event.asset_key.to_user_string() for event in result.get_asset_materialization_events()
+    }
+    assert materialized == {spec.key.to_user_string() for spec in transform_specs(manifest)}

@@ -1,0 +1,174 @@
+"""One asset per Iceberg table: bronze from the dlt sources, silver and gold from dbt.
+
+Silver and gold come from a single multi-asset because ADR-006 publishes them together, only
+after the whole dbt build has passed its tests. Their lineage still comes from the dbt manifest,
+so each table shows up with its own upstream tables.
+"""
+
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from dagster import (
+    AssetExecutionContext,
+    AssetKey,
+    AssetSpec,
+    ConfigurableResource,
+    MaterializeResult,
+    asset,
+    multi_asset,
+)
+
+from ingestion import bangchak, bot_fx, brent, eppo
+from ingestion.lake import warehouse_url
+from transform.build import Paths, parse, run
+from transform.publish import Model, publishable_models
+
+BRONZE = "bronze"
+# Windows long enough to refill a few missed days; upserts make the overlap harmless.
+BRENT_PERIOD = "1mo"
+BOT_FX_DAYS = 14
+
+
+class Lakehouse(ConfigurableResource):
+    """Where the warehouse lives. Empty means LAKEHOUSE_WAREHOUSE or gs://$LAKEHOUSE_BUCKET."""
+
+    warehouse: str = ""
+
+    def url(self) -> str:
+        return self.warehouse or warehouse_url()
+
+
+def bronze_key(table: str) -> AssetKey:
+    return AssetKey([BRONZE, table])
+
+
+@asset(key=bronze_key(brent.TABLE), group_name=BRONZE, kinds={"dlt", "iceberg"})
+def brent_daily(lakehouse: Lakehouse) -> MaterializeResult:
+    """Brent futures (BZ=F) daily bars from Yahoo Finance, upserted on (symbol, trade_date)."""
+    records = brent.fetch_raw(BRENT_PERIOD)
+    brent.load(records, lakehouse.url())
+    return MaterializeResult(metadata={"records_fetched": len(records)})
+
+
+@asset(key=bronze_key(bot_fx.TABLE), group_name=BRONZE, kinds={"dlt", "iceberg"})
+def bot_fx_daily(lakehouse: Lakehouse) -> MaterializeResult:
+    """BOT USD/THB reference rates for the last two weeks, upserted on rate_date."""
+    start, end = bot_fx.window(BOT_FX_DAYS, datetime.now(UTC).date())
+    payload = bot_fx.fetch_range(start, end)
+    bot_fx.load(payload, lakehouse.url())
+    return MaterializeResult(metadata={"records_fetched": len(bot_fx.unpack(payload)[1])})
+
+
+@asset(key=bronze_key(bangchak.TABLE), group_name=BRONZE, kinds={"dlt", "iceberg"})
+def bangchak_price_snapshot(lakehouse: Lakehouse) -> MaterializeResult:
+    """Today's Bangchak pump prices, one snapshot per day (unofficial API, contract-checked)."""
+    payload = bangchak.fetch_raw()
+    bangchak.load(payload, lakehouse.url())
+    return MaterializeResult(metadata={"products": len(bangchak.unpack(payload)[1])})
+
+
+# Loaded by hand from a browser download (ADR-005), so Dagster only knows it exists.
+eppo_retail_price_monthly = AssetSpec(
+    key=bronze_key(eppo.TABLE),
+    group_name=BRONZE,
+    kinds={"dlt", "iceberg"},
+    description=(
+        "EPPO Bangkok retail prices, monthly. Download P09.xls by hand (eppo.go.th blocks "
+        "scripts), then run `python -m ingestion.eppo --file data/eppo/P09.xls`."
+    ),
+)
+
+BRONZE_ASSETS = [brent_daily, bot_fx_daily, bangchak_price_snapshot]
+BRONZE_KEYS = [
+    bronze_key(table) for table in (brent.TABLE, bot_fx.TABLE, bangchak.TABLE, eppo.TABLE)
+]
+
+
+def model_key(model: Model) -> AssetKey:
+    return AssetKey([model.schema, model.name])
+
+
+def transform_specs(manifest: dict[str, Any]) -> list[AssetSpec]:
+    """An AssetSpec per published dbt model, with its sources and models as dependencies.
+
+    Seeds are left out: they live in the repo, not in the warehouse.
+    """
+    publishable = set(publishable_models(manifest))
+    published = {
+        unique_id: Model(schema=node["schema"], name=node["alias"])
+        for unique_id, node in manifest["nodes"].items()
+        if node["resource_type"] == "model"
+        and Model(schema=node["schema"], name=node["alias"]) in publishable
+    }
+    sources = {
+        unique_id: AssetKey([source["source_name"], source["name"]])
+        for unique_id, source in manifest["sources"].items()
+    }
+    specs = []
+    for unique_id, model in published.items():
+        node = manifest["nodes"][unique_id]
+        upstream = node["depends_on"]["nodes"]
+        deps = [sources[up] for up in upstream if up in sources]
+        deps += [model_key(published[up]) for up in upstream if up in published]
+        specs.append(
+            AssetSpec(
+                key=model_key(model),
+                deps=deps,
+                group_name=model.schema,
+                kinds={"dbt", "duckdb", "iceberg"},
+                description=node.get("description") or None,
+            )
+        )
+    return in_dependency_order(specs)
+
+
+def in_dependency_order(specs: list[AssetSpec]) -> list[AssetSpec]:
+    """Upstream tables first: a multi-asset must report a table before the ones built from it."""
+    by_key = {spec.key: spec for spec in specs}
+    ordered: list[AssetSpec] = []
+    placed: set[AssetKey] = set()
+
+    def place(spec: AssetSpec) -> None:
+        if spec.key in placed:
+            return
+        for dep in sorted(spec.deps, key=lambda dep: dep.asset_key.path):
+            if dep.asset_key in by_key:
+                place(by_key[dep.asset_key])
+        placed.add(spec.key)
+        ordered.append(spec)
+
+    for spec in sorted(specs, key=lambda spec: spec.key.path):
+        place(spec)
+    return ordered
+
+
+def scratch_paths(directory: str) -> Paths:
+    """dbt target, logs and DuckDB file in a directory of this run's own.
+
+    A shared dbt/target would let two runs, or a run and a test, overwrite each other's DuckDB
+    file between build and publish.
+    """
+    return Paths.under(Path(directory))
+
+
+def dbt_manifest() -> dict[str, Any]:
+    # Every Dagster step process imports the definitions, so parses run side by side.
+    with tempfile.TemporaryDirectory(prefix="dbt-parse-") as directory:
+        return parse(scratch_paths(directory))
+
+
+def build_transform_asset(manifest: dict[str, Any]):
+    specs = transform_specs(manifest)
+
+    @multi_asset(specs=specs, name="dbt_build_and_publish", can_subset=False)
+    def dbt_build_and_publish(context: AssetExecutionContext, lakehouse: Lakehouse):
+        """dbt build on a fresh DuckDB file, then publish every model if all tests passed."""
+        with tempfile.TemporaryDirectory(prefix="dbt-build-") as directory:
+            loads = run(lakehouse.url(), scratch_paths(directory))
+        context.log.info("published in %d load package(s)", len(loads))
+        for spec in specs:
+            yield MaterializeResult(asset_key=spec.key)
+
+    return dbt_build_and_publish

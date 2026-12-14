@@ -1,0 +1,42 @@
+name: daily
+
+# Runs the Dagster job `daily` (ADR-002): load Brent, BOT and Bangchak into bronze, rebuild and
+# publish silver and gold (ADR-006), then check source freshness. A failed step fails the run,
+# and GitHub emails the repository owner.
+on:
+  schedule:
+    - cron: "0 0 * * *" # 07:00 Asia/Bangkok
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC token for workload identity federation
+
+# One writer per Iceberg table (ADR-003, ADR-004): never run two of these at once.
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PIPELINE_SERVICE_ACCOUNT }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --no-dev
+      - name: Run the daily Dagster job
+        run: uv run dagster job execute -m orchestration.definitions -j daily
+        env:
+          LAKEHOUSE_BUCKET: ${{ vars.LAKEHOUSE_BUCKET }}
+          BOT_FX_URL: ${{ vars.BOT_FX_URL }}
+          BOT_API_KEY: ${{ secrets.BOT_API_KEY }}
+          BANGCHAK_PRICE_URL: ${{ secrets.BANGCHAK_PRICE_URL }}
+          BANGCHAK_REFERER: ${{ secrets.BANGCHAK_REFERER }}
+          BANGCHAK_ORIGIN: ${{ secrets.BANGCHAK_ORIGIN }}

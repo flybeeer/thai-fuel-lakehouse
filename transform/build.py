@@ -28,6 +28,7 @@ DBT_DIR = REPO_DIR / "dbt"
 # A subprocess, not dbtRunner: dbt-duckdb keeps its DuckDB connection open for the life of the
 # process, which would stop the publish step from opening the same file.
 DBT_CLI = "from dbt.cli.main import cli; cli()"
+PARSE_ONLY_WAREHOUSE = "file:///parse-only"
 
 
 class BuildFailedError(RuntimeError):
@@ -79,6 +80,17 @@ def dbt_build(warehouse: str, paths: Paths, select: list[str] | None = None) -> 
     code = dbt(command, warehouse, paths)
     if code != 0:
         raise BuildFailedError(f"dbt build exited with {code}; nothing was published")
+
+
+def parse(paths: Paths) -> dict:
+    """Compile the project without touching the warehouse and return the manifest.
+
+    The profile needs a warehouse path to render, but parsing never opens it.
+    """
+    code = dbt(["parse", "--quiet"], PARSE_ONLY_WAREHOUSE, paths)
+    if code != 0:
+        raise BuildFailedError(f"dbt parse exited with {code}")
+    return read_manifest(paths.target_dir)
 
 
 def check_freshness(warehouse: str, paths: Paths) -> int:
