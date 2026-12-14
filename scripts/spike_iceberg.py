@@ -23,7 +23,7 @@ from typing import Any
 
 import pyarrow as pa
 
-from ingestion.lake import duckdb_for
+from ingestion.lake import duckdb_for, duckdb_path
 
 ROWS: list[dict[str, Any]] = [
     {"price_date": "2026-12-01", "product": "gasohol_95", "price_thb": 35.05},
@@ -55,8 +55,7 @@ def duckdb_count_table_dir(table_dir: str) -> int:
     file://C:/ URIs dlt writes into metadata on Windows. Version guessing picks the newest
     metadata file; safe here because each table has a single writer (ADR-003).
     """
-    local_prefix = "file:///"
-    path = table_dir.removeprefix(local_prefix) if table_dir.startswith(local_prefix) else table_dir
+    path = duckdb_path(table_dir)
     con = duckdb_for(path)
     query = "select count(*) from iceberg_scan(?, allow_moved_paths := true)"
     return con.execute(query, [path]).fetchone()[0]
