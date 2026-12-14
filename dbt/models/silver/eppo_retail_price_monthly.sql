@@ -13,6 +13,6 @@ select
     prices.source_file,
     prices.fetched_at_utc
 from {{ source('bronze', 'eppo_retail_price_monthly') }} as prices
-left join {{ ref('eppo_products') }} as products
+left join {{ ref('products') }} as products
     on prices.product_code = products.product_code
 where coalesce(prices.min_thb, prices.wavg_thb, prices.max_thb) is not null

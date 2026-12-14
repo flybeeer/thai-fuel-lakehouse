@@ -3,6 +3,7 @@
     python -m transform.build                  # build and test everything, then publish
     python -m transform.build --no-publish     # build and test only
     python -m transform.build --select silver  # any dbt selection
+    python -m transform.build --freshness      # only check that bronze sources are fresh
 
 The warehouse is LAKEHOUSE_WAREHOUSE or gs://$LAKEHOUSE_BUCKET (ingestion.lake.warehouse_url).
 """
@@ -44,10 +45,8 @@ class Paths:
         return cls(target_dir=root, log_dir=root / "logs", duckdb_file=root / "lakehouse.duckdb")
 
 
-def dbt_build(warehouse: str, paths: Paths, select: list[str] | None = None) -> None:
-    """Build and test with dbt; raise if any model or test fails, so nothing gets published."""
-    # A fresh file each run keeps bronze the only state (ADR-006).
-    paths.duckdb_file.unlink(missing_ok=True)
+def dbt(command: list[str], warehouse: str, paths: Paths) -> int:
+    """Run one dbt command against ``warehouse`` and return its exit code."""
     env = {
         **os.environ,
         # Read by profiles.yml.
@@ -58,7 +57,7 @@ def dbt_build(warehouse: str, paths: Paths, select: list[str] | None = None) -> 
         "DBT_SEND_ANONYMOUS_USAGE_STATS": "false",
     }
     args = [
-        "build",
+        *command,
         "--project-dir",
         str(DBT_DIR),
         "--profiles-dir",
@@ -68,13 +67,23 @@ def dbt_build(warehouse: str, paths: Paths, select: list[str] | None = None) -> 
         "--log-path",
         str(paths.log_dir),
     ]
-    if select:
-        args += ["--select", *select]
     completed = subprocess.run([sys.executable, "-c", DBT_CLI, *args], env=env, check=False)  # noqa: S603
-    if completed.returncode != 0:
-        raise BuildFailedError(
-            f"dbt build exited with {completed.returncode}; nothing was published"
-        )
+    return completed.returncode
+
+
+def dbt_build(warehouse: str, paths: Paths, select: list[str] | None = None) -> None:
+    """Build and test with dbt; raise if any model or test fails, so nothing gets published."""
+    # A fresh file each run keeps bronze the only state (ADR-006).
+    paths.duckdb_file.unlink(missing_ok=True)
+    command = ["build", *(["--select", *select] if select else [])]
+    code = dbt(command, warehouse, paths)
+    if code != 0:
+        raise BuildFailedError(f"dbt build exited with {code}; nothing was published")
+
+
+def check_freshness(warehouse: str, paths: Paths) -> int:
+    """dbt source freshness on bronze: 0 when every source is fresh or only warns."""
+    return dbt(["source", "freshness"], warehouse, paths)
 
 
 def run(
@@ -109,10 +118,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--select", nargs="+", help="dbt selection, as for dbt build --select")
     parser.add_argument("--no-publish", action="store_true", help="build and test only")
+    parser.add_argument("--freshness", action="store_true", help="only check source freshness")
     args = parser.parse_args()
+    paths = Paths.under(DBT_DIR / "target")
+    if args.freshness:
+        sys.exit(check_freshness(warehouse_url(), paths))
     for info in run(
         warehouse_url(),
-        Paths.under(DBT_DIR / "target"),
+        paths,
         select=args.select,
         publish_tables=not args.no_publish,
     ):

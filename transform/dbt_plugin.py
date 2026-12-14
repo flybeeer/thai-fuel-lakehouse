@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from dbt.adapters.duckdb.plugins import BasePlugin
+
 from ingestion.lake import GCS_PREFIX, adc_access_token, register_gcs_token
 
 

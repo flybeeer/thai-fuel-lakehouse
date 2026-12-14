@@ -2,8 +2,9 @@
 -- than kept by a dbt snapshot, so it can be rebuilt from bronze at any time (ADR-006).
 --
 -- valid_from is the first fetch day that showed the price, so it is only as precise as the
--- fetch schedule. PriceYesterday/PriceTomorrow are not used: "yesterday" is the price before
--- the last announcement, not the price on the previous calendar day.
+-- fetch schedule. last_seen_on is the last fetch day that still showed it: after that day the
+-- price is only assumed. PriceYesterday/PriceTomorrow are not used: "yesterday" is the price
+-- before the last announcement, not the price on the previous calendar day.
 with observed as (
     select
         product_name,
@@ -14,39 +15,46 @@ with observed as (
     where price_today_thb is not null
 ),
 
-compared as (
+flagged as (
     select
         *,
-        lag(price_thb_per_litre) over (
-            partition by product_name order by snapshot_date
-        ) as previous_price_thb_per_litre
+        coalesce(
+            price_thb_per_litre
+            <> lag(price_thb_per_litre) over (
+                partition by product_name order by snapshot_date
+            ),
+            true
+        ) as is_change
     from observed
 ),
 
-changes as (
-    select
-        product_name,
-        snapshot_date as valid_from,
-        price_thb_per_litre,
-        oil_price_id
-    from compared
-    where
-        previous_price_thb_per_litre is null
-        or previous_price_thb_per_litre <> price_thb_per_litre
-),
-
-ranged as (
+islands as (
     select
         *,
-        lead(valid_from) over (partition by product_name order by valid_from) as valid_to
-    from changes
+        sum(case when is_change then 1 else 0 end) over (
+            partition by product_name order by snapshot_date
+        ) as island
+    from flagged
+),
+
+intervals as (
+    select
+        product_name,
+        island,
+        any_value(price_thb_per_litre) as price_thb_per_litre,
+        min(snapshot_date) as valid_from,
+        max(snapshot_date) as last_seen_on,
+        arg_min(oil_price_id, snapshot_date) as first_seen_oil_price_id
+    from islands
+    group by product_name, island
 )
 
 select
     product_name,
     price_thb_per_litre,
     valid_from,
-    valid_to,
-    oil_price_id as first_seen_oil_price_id,
-    valid_to is null as is_latest
-from ranged
+    last_seen_on,
+    first_seen_oil_price_id,
+    lead(valid_from) over (partition by product_name order by valid_from) as valid_to,
+    lead(valid_from) over (partition by product_name order by valid_from) is null as is_latest
+from intervals

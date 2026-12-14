@@ -1,13 +1,16 @@
 version: 2
 
 seeds:
-  - name: eppo_products
-    description: Unit and fuel group for each product_code that ingestion/eppo.py emits.
+  - name: products
+    description: >
+      One row per product_code: every code ingestion/eppo.py emits, plus Bangchak products
+      EPPO does not track (in_eppo = false).
     config:
       column_types:
         product_code: varchar
         fuel_group: varchar
         unit: varchar
+        in_eppo: boolean
     columns:
       - name: product_code
         data_tests: [unique, not_null]
@@ -16,3 +19,22 @@ seeds:
           - accepted_values:
               arguments:
                 values: ["THB/litre", "THB/kg"]
+
+  - name: bangchak_products
+    description: >
+      Bangchak's own product names mapped to product_code. Bangchak renames products now and
+      then; an unmapped name makes gold's not_null test on product_code warn.
+    config:
+      column_types:
+        bangchak_product_name: varchar
+        product_code: varchar
+    columns:
+      - name: bangchak_product_name
+        data_tests: [unique, not_null]
+      - name: product_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('products')
+                field: product_code

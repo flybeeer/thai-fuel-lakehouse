@@ -38,6 +38,10 @@ target-version = "py311"
 select = ["E", "F", "I", "B", "UP", "S"]
 ignore = ["S101"]  # asserts are fine in tests
 
+[tool.ruff.lint.isort]
+# The repo's dbt/ folder would otherwise make the dbt package look first-party.
+known-third-party = ["dbt"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
