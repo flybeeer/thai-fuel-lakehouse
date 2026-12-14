@@ -5,6 +5,7 @@ description = "End-to-end open lakehouse for Thai fuel prices"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "confluent-kafka[avro,schemaregistry]>=2.6",
     "dagster>=1.9",
     # 1.12 adds a parser package that downloads a binary at install time; see ADR-006.
     "dbt-core>=1.10,<1.12",

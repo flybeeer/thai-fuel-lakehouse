@@ -141,3 +141,40 @@ def test_transform_asset_materializes_every_table(manifest, tmp_path):
         event.asset_key.to_user_string() for event in result.get_asset_materialization_events()
     }
     assert materialized == {spec.key.to_user_string() for spec in transform_specs(manifest)}
+
+
+def test_stream_job_only_consumes():
+    from orchestration.definitions import defs
+
+    job = defs.resolve_job_def("stream")
+    assert {node.name for node in job.graph.nodes} == {"kafka_micro_batch"}
+
+
+def test_kafka_asset_reports_rows_per_table(tmp_path, monkeypatch):
+    # Real consumer loop and bronze write; only the Kafka clients are fakes.
+    from confluent_kafka.schema_registry import SchemaRegistryClient
+    from kafka_fakes import FakeConsumer, FakeProducer, as_messages, deserializers, produced
+
+    from orchestration import assets
+    from orchestration.assets import kafka_micro_batch
+
+    registry = SchemaRegistryClient.new_client({"url": "mock://orchestration-tests"})
+    consumer = FakeConsumer(as_messages(produced(registry)))
+    # Patched where the asset looks it up: assets imports connect by name.
+    monkeypatch.setattr(
+        assets, "connect", lambda: (consumer, FakeProducer(), deserializers(registry))
+    )
+    consumer.close = lambda: None
+
+    warehouse = (tmp_path / "warehouse").as_uri()
+    result = materialize(
+        [kafka_micro_batch], resources={"lakehouse": Lakehouse(warehouse=warehouse)}
+    )
+
+    assert result.success
+    rows = {
+        event.asset_key.to_user_string(): event.materialization.metadata["rows_consumed"].value
+        for event in result.get_asset_materialization_events()
+    }
+    assert rows == {"bronze/market_ticks": 1, "bronze/pump_price_changed": 1}
+    assert consumer.commits == 1
