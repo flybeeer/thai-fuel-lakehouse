@@ -1,0 +1,65 @@
+name: stream
+
+# Producers send to Aiven Kafka, then the Dagster job `stream` consumes into bronze (ADR-007).
+# Every four hours keeps the free-tier service from powering off after 24 idle hours.
+on:
+  schedule:
+    - cron: "0 0,4,8,20 * * *" # 07:00, 11:00, 15:00, 03:00 Bangkok: market ticks only
+    - cron: "0 12,16 * * *" # 19:00, 23:00 Bangkok: also Bangchak's evening announcements
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: stream
+  cancel-in-progress: false
+
+env:
+  KAFKA_BOOTSTRAP_SERVERS: ${{ vars.KAFKA_BOOTSTRAP_SERVERS }}
+  KAFKA_SSL_CA_FILE: ${{ github.workspace }}/.kafka/ca.pem
+  KAFKA_SSL_CERT_FILE: ${{ github.workspace }}/.kafka/service.cert
+  KAFKA_SSL_KEY_FILE: ${{ github.workspace }}/.kafka/service.key
+  SCHEMA_REGISTRY_URL: ${{ vars.SCHEMA_REGISTRY_URL }}
+  SCHEMA_REGISTRY_USER: ${{ vars.SCHEMA_REGISTRY_USER }}
+  SCHEMA_REGISTRY_PASSWORD: ${{ secrets.SCHEMA_REGISTRY_PASSWORD }}
+
+jobs:
+  stream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PIPELINE_SERVICE_ACCOUNT }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --no-dev
+      - name: Write the Kafka client certificate
+        env:
+          KAFKA_SSL_CA: ${{ secrets.KAFKA_SSL_CA }}
+          KAFKA_SSL_CERT: ${{ secrets.KAFKA_SSL_CERT }}
+          KAFKA_SSL_KEY: ${{ secrets.KAFKA_SSL_KEY }}
+        run: |
+          umask 077
+          mkdir -p .kafka
+          printf '%s\n' "$KAFKA_SSL_CA" > "$KAFKA_SSL_CA_FILE"
+          printf '%s\n' "$KAFKA_SSL_CERT" > "$KAFKA_SSL_CERT_FILE"
+          printf '%s\n' "$KAFKA_SSL_KEY" > "$KAFKA_SSL_KEY_FILE"
+      - name: Produce market ticks
+        run: uv run python -m streaming.produce ticks
+      - name: Produce Bangchak price announcements
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 12,16 * * *'
+        run: uv run python -m streaming.produce pump
+        env:
+          BANGCHAK_PRICE_URL: ${{ secrets.BANGCHAK_PRICE_URL }}
+          BANGCHAK_REFERER: ${{ secrets.BANGCHAK_REFERER }}
+          BANGCHAK_ORIGIN: ${{ secrets.BANGCHAK_ORIGIN }}
+      - name: Consume into bronze
+        run: uv run dagster job execute -m orchestration.definitions -j stream
+        env:
+          LAKEHOUSE_BUCKET: ${{ vars.LAKEHOUSE_BUCKET }}

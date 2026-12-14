@@ -7,6 +7,7 @@ Dagster definitions (ADR-002). One asset per Iceberg table:
 | `bronze/brent_daily`, `bronze/bot_fx_daily`, `bronze/bangchak_price_snapshot` | dlt sources in `ingestion/` | daily |
 | `bronze/eppo_retail_price_monthly` | by hand (ADR-005); Dagster only knows it exists | monthly, by hand |
 | `silver/*`, `gold/*` | one multi-asset running `transform.build` (ADR-006) | daily, after bronze |
+| `bronze/market_ticks`, `bronze/pump_price_changed` | `kafka_micro_batch`, the Kafka consumer (ADR-007) | every 4 hours (job `stream`) |
 
 The `bronze_freshness` check runs dbt source freshness on all four bronze tables and fails the
 run when one is past its error threshold. It reads `fetched_at_utc` from the data, because each

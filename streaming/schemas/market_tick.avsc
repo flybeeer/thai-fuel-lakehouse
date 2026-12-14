@@ -1,0 +1,15 @@
+{
+  "type": "record",
+  "name": "MarketTick",
+  "namespace": "th.fuel.lakehouse",
+  "doc": "Latest one-minute bar of a market quote (Brent futures, USD/THB spot) as seen by the producer.",
+  "fields": [
+    {"name": "event_id", "type": "string", "doc": "sha256 of symbol and bar time: the same bar sent twice has the same id."},
+    {"name": "symbol", "type": "string", "doc": "Yahoo symbol, e.g. BZ=F or THB=X."},
+    {"name": "price", "type": "double", "doc": "Close of the one-minute bar."},
+    {"name": "currency", "type": "string", "doc": "Currency of price: USD per barrel for BZ=F, THB per USD for THB=X."},
+    {"name": "observed_at", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Start of the bar, UTC."},
+    {"name": "source", "type": "string", "default": "yahoo"},
+    {"name": "produced_at", "type": {"type": "long", "logicalType": "timestamp-millis"}}
+  ]
+}

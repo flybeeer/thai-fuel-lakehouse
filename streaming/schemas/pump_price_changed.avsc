@@ -1,0 +1,17 @@
+{
+  "type": "record",
+  "name": "PumpPriceChanged",
+  "namespace": "th.fuel.lakehouse",
+  "doc": "Bangchak announced a new pump price for a product, effective from effective_date.",
+  "fields": [
+    {"name": "event_id", "type": "string", "doc": "sha256 of product, effective date and new price."},
+    {"name": "product_name", "type": "string", "doc": "Bangchak's product name, as in bronze.bangchak_price_snapshot."},
+    {"name": "previous_price_thb", "type": "double", "doc": "Price on the day of the announcement, THB per litre."},
+    {"name": "new_price_thb", "type": "double", "doc": "Announced price, THB per litre."},
+    {"name": "change_thb", "type": "double", "doc": "new_price_thb - previous_price_thb."},
+    {"name": "effective_date", "type": {"type": "int", "logicalType": "date"}, "doc": "Day the new price starts (Bangkok calendar)."},
+    {"name": "announced_at", "type": ["null", {"type": "long", "logicalType": "timestamp-millis"}], "default": null, "doc": "Announcement time, UTC."},
+    {"name": "oil_price_id", "type": "long", "doc": "Bangchak's announcement id."},
+    {"name": "observed_at", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "When the producer fetched the announcement, UTC."}
+  ]
+}

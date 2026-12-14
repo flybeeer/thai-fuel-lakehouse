@@ -15,6 +15,7 @@ from orchestration.assets import (
     build_transform_asset,
     dbt_manifest,
     eppo_retail_price_monthly,
+    kafka_micro_batch,
 )
 from orchestration.checks import bronze_freshness
 
@@ -37,10 +38,24 @@ daily_schedule = ScheduleDefinition(
     job=daily, cron_schedule="0 7 * * *", execution_timezone="Asia/Bangkok"
 )
 
+# Producers run before this job in .github/workflows/stream.yml; the job only consumes.
+stream = define_asset_job(
+    "stream",
+    selection=AssetSelection.assets(kafka_micro_batch),
+    description="Consume Kafka event topics into bronze (micro-batch).",
+)
+
+# Every four hours keeps the free-tier service from idling off (24 h) and catches Bangchak's
+# evening announcements before they take effect at 05:00.
+# GitHub Actions (stream.yml) is the scheduler in practice; this one serves `dagster dev`.
+stream_schedule = ScheduleDefinition(
+    job=stream, cron_schedule="0 3,7,11,15,19,23 * * *", execution_timezone="Asia/Bangkok"
+)
+
 defs = Definitions(
-    assets=[*BRONZE_ASSETS, eppo_retail_price_monthly, dbt_build_and_publish],
+    assets=[*BRONZE_ASSETS, eppo_retail_price_monthly, dbt_build_and_publish, kafka_micro_batch],
     asset_checks=[bronze_freshness],
-    jobs=[daily],
-    schedules=[daily_schedule],
+    jobs=[daily, stream],
+    schedules=[daily_schedule, stream_schedule],
     resources={"lakehouse": Lakehouse()},
 )

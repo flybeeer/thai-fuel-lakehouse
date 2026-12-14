@@ -245,5 +245,8 @@ dbt/logs/
 .dagster/
 .tmp_dagster_home_*/
 
+# Kafka client certificate and key (ADR-007)
+.kafka/
+
 # Bangchak fixtures can reveal the unofficial endpoint; review before committing
 tests/fixtures/bangchak.json

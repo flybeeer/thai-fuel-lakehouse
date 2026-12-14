@@ -172,3 +172,37 @@ def build_transform_asset(manifest: dict[str, Any]):
             yield MaterializeResult(asset_key=spec.key)
 
     return dbt_build_and_publish
+
+
+# Kafka micro-batch consumer (ADR-007): one step lands both event topics in bronze.
+STREAM_TABLES = ("market_ticks", "pump_price_changed")
+
+
+@multi_asset(
+    specs=[
+        AssetSpec(bronze_key(table), group_name=BRONZE, kinds={"kafka", "dlt", "iceberg"})
+        for table in STREAM_TABLES
+    ],
+    name="kafka_micro_batch",
+    can_subset=False,
+)
+def kafka_micro_batch(context: AssetExecutionContext, lakehouse: Lakehouse):
+    """Consume market.ticks and pump.price_changed until caught up; bad messages go to the DLQ."""
+    from streaming.consume import TABLES, connect, run_until_idle
+
+    consumer, producer, deserializers = connect()
+    try:
+        batches = run_until_idle(consumer, producer, deserializers, lakehouse.url())
+    finally:
+        consumer.close()
+    rows = {table: 0 for table in STREAM_TABLES}
+    for batch in batches:
+        for topic, records in batch.rows.items():
+            rows[TABLES[topic]] += len(records)
+    dead = sum(len(batch.dead) for batch in batches)
+    context.log.info("%d batch(es), %s rows, %d dead letter(s)", len(batches), rows, dead)
+    for table in STREAM_TABLES:
+        yield MaterializeResult(
+            asset_key=bronze_key(table),
+            metadata={"rows_consumed": rows[table], "dead_letters_in_run": dead},
+        )
