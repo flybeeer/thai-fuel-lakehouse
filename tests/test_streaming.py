@@ -185,3 +185,15 @@ def test_ensure_topics_creates_only_missing():
     assert set(created) == {topic.name for topic in TOPICS} - {MARKET_TICKS.name}
     assert ensure_topics(FakeAdmin({topic.name for topic in TOPICS})) == []
     assert missing_topics({topic.name for topic in TOPICS}) == []
+
+
+def test_bootstrap_rejects_a_url_without_echoing_it(monkeypatch):
+    from streaming.config import bootstrap_servers
+
+    registry_uri = "https://user:s3cret@registry.example:1234"
+    monkeypatch.setenv("KAFKA_BOOTSTRAP_SERVERS", registry_uri)
+    with pytest.raises(RuntimeError) as error:
+        bootstrap_servers()
+    assert "s3cret" not in str(error.value)
+    monkeypatch.setenv("KAFKA_BOOTSTRAP_SERVERS", "kafka.example:22859")
+    assert bootstrap_servers() == "kafka.example:22859"

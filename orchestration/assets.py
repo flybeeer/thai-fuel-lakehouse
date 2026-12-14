@@ -22,6 +22,7 @@ from dagster import (
 
 from ingestion import bangchak, bot_fx, brent, eppo
 from ingestion.lake import warehouse_url
+from streaming.consume import TABLES, connect, run_until_idle
 from transform.build import Paths, parse, run
 from transform.publish import Model, publishable_models
 
@@ -188,8 +189,6 @@ STREAM_TABLES = ("market_ticks", "pump_price_changed")
 )
 def kafka_micro_batch(context: AssetExecutionContext, lakehouse: Lakehouse):
     """Consume market.ticks and pump.price_changed until caught up; bad messages go to the DLQ."""
-    from streaming.consume import TABLES, connect, run_until_idle
-
     consumer, producer, deserializers = connect()
     try:
         batches = run_until_idle(consumer, producer, deserializers, lakehouse.url())

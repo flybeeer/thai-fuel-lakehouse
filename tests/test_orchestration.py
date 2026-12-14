@@ -155,14 +155,14 @@ def test_kafka_asset_reports_rows_per_table(tmp_path, monkeypatch):
     from confluent_kafka.schema_registry import SchemaRegistryClient
     from kafka_fakes import FakeConsumer, FakeProducer, as_messages, deserializers, produced
 
+    from orchestration import assets
     from orchestration.assets import kafka_micro_batch
-    from streaming import consume
 
     registry = SchemaRegistryClient.new_client({"url": "mock://orchestration-tests"})
     consumer = FakeConsumer(as_messages(produced(registry)))
-    monkeypatch.setattr(consume, "IDLE_SECONDS", 0)
+    # Patched where the asset looks it up: assets imports connect by name.
     monkeypatch.setattr(
-        consume, "connect", lambda: (consumer, FakeProducer(), deserializers(registry))
+        assets, "connect", lambda: (consumer, FakeProducer(), deserializers(registry))
     )
     consumer.close = lambda: None
 

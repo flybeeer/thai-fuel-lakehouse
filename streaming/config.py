@@ -37,10 +37,22 @@ def required(name: str) -> str:
     return value
 
 
+def bootstrap_servers() -> str:
+    """host:port list. A URL here usually means the Schema Registry URI was pasted instead."""
+    value = required("KAFKA_BOOTSTRAP_SERVERS")
+    if "://" in value or "@" in value:
+        # Never echo the value: a registry URI carries the service password.
+        raise RuntimeError(
+            "KAFKA_BOOTSTRAP_SERVERS must be host:port (the Kafka service URI), "
+            "not a URL; the Schema Registry URI belongs in SCHEMA_REGISTRY_URL"
+        )
+    return value
+
+
 def kafka_config() -> dict[str, Any]:
     """librdkafka settings shared by producers, the consumer and the admin client."""
     return {
-        "bootstrap.servers": required("KAFKA_BOOTSTRAP_SERVERS"),
+        "bootstrap.servers": bootstrap_servers(),
         "security.protocol": "SSL",
         "ssl.ca.location": required("KAFKA_SSL_CA_FILE"),
         "ssl.certificate.location": required("KAFKA_SSL_CERT_FILE"),
