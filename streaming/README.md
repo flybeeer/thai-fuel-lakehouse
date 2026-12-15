@@ -6,7 +6,7 @@ Kafka on the Aiven free tier (ADR-007): producers, the micro-batch consumer, and
 | --- | --- | --- | --- |
 | `market.ticks` | `schemas/market_tick.avsc` | `produce ticks`: latest 1-minute bar of `BZ=F` and `THB=X` | `bronze/market_ticks` |
 | `pump.price_changed` | `schemas/pump_price_changed.avsc` | `produce pump`: Bangchak "tomorrow" differing from "today" | `bronze/pump_price_changed` |
-| `ais.messages` | week 7 | AIS bridge | week 7 |
+| `ais.messages` | `schemas/ais_tanker_position.avsc` | `ais_bridge`: tankers within 30 km of a Norwegian terminal, one position per ten minutes | `bronze/ais_tanker_position` |
 | `lakehouse.dlq` | raw bytes; headers `error`, `source_topic`, `source_partition`, `source_offset` | the consumer | stays in Kafka |
 
 ```powershell
@@ -37,6 +37,25 @@ Set up once, by hand:
    `LINE_CHANNEL_ACCESS_TOKEN` and set the variable `LINE_ALERT_ENABLED` to `true`.
 
 Each broadcast uses one message of the monthly quota per friend.
+
+## AIS bridge (ADR-009)
+
+`streaming.ais_bridge` reads Kystverket's open AIS feed and sends tanker positions near the
+terminals in `dbt/seeds/oil_terminals.csv`. dbt turns them into `gold/dim_vessel` and
+`gold/zone_event`.
+
+```powershell
+uv run python -m streaming.ais_bridge --dry-run --seconds 900   # print events, no Kafka
+uv run python -m streaming.ais_bridge                           # run until stopped
+uv run python -m streaming.consume --create-ais-table           # once, before dbt reads it
+```
+
+It prints nothing until a tanker's static message has arrived, which takes up to six minutes.
+To run it all the time, see "AIS bridge" in `infra/terraform/README.md`. `AIS_TCP_HOST` and
+`AIS_TCP_PORT` override the feed's address.
+
+Contains data under the Norwegian licence for Open Government data (NLOD) distributed by
+Kystverket.
 
 ## Set up the Aiven service (by hand, once)
 

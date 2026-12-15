@@ -15,6 +15,7 @@ from orchestration.assets import (
     transform_specs,
 )
 from orchestration.checks import freshness_results, source_key, stale
+from streaming.consume import create_ais_table
 from transform.build import DBT_DIR, Paths, parse
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -124,6 +125,7 @@ def test_transform_asset_materializes_every_table(manifest, tmp_path):
     bot_fx.load(payload("bot_fx.json"), warehouse, fetched_at, pipelines)
     bangchak.load(payload("bangchak_redacted.json"), warehouse, fetched_at, pipelines)
     eppo.load(payload("eppo_p09_sample.json"), "P09.xls", warehouse, fetched_at, pipelines)
+    create_ais_table(warehouse, pipelines)
 
     shared_file = DBT_DIR / "target" / "lakehouse.duckdb"
     before = shared_file.stat().st_mtime_ns if shared_file.exists() else None
@@ -176,5 +178,9 @@ def test_kafka_asset_reports_rows_per_table(tmp_path, monkeypatch):
         event.asset_key.to_user_string(): event.materialization.metadata["rows_consumed"].value
         for event in result.get_asset_materialization_events()
     }
-    assert rows == {"bronze/market_ticks": 1, "bronze/pump_price_changed": 1}
+    assert rows == {
+        "bronze/market_ticks": 1,
+        "bronze/pump_price_changed": 1,
+        "bronze/ais_tanker_position": 0,
+    }
     assert consumer.commits == 1

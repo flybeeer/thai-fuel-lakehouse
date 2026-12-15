@@ -175,8 +175,8 @@ def build_transform_asset(manifest: dict[str, Any]):
     return dbt_build_and_publish
 
 
-# Kafka micro-batch consumer (ADR-007): one step lands both event topics in bronze.
-STREAM_TABLES = ("market_ticks", "pump_price_changed")
+# Kafka micro-batch consumer (ADR-007): one step lands every event topic in bronze.
+STREAM_TABLES = tuple(TABLES.values())
 
 
 @multi_asset(
@@ -188,7 +188,7 @@ STREAM_TABLES = ("market_ticks", "pump_price_changed")
     can_subset=False,
 )
 def kafka_micro_batch(context: AssetExecutionContext, lakehouse: Lakehouse):
-    """Consume market.ticks and pump.price_changed until caught up; bad messages go to the DLQ."""
+    """Consume the event topics until caught up; bad messages go to the DLQ."""
     consumer, producer, deserializers = connect()
     try:
         batches = run_until_idle(consumer, producer, deserializers, lakehouse.url())

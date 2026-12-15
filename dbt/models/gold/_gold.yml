@@ -115,3 +115,72 @@ models:
       - name: retail_minus_brent_thb_per_litre
         description: Retail price minus crude cost per litre; null for products sold by the kg.
         data_type: double
+
+  - name: dim_vessel
+    description: Tankers seen near a Norwegian terminal, keyed by MMSI, with their latest particulars.
+    columns:
+      - name: mmsi
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests: [unique]
+      - name: imo
+        description: Hull number; unlike the MMSI it survives a change of flag.
+        data_type: bigint
+      - name: ship_name
+        data_type: varchar
+      - name: call_sign
+        data_type: varchar
+      - name: ship_type
+        description: "AIS ship type, 80-89 for tankers."
+        data_type: bigint
+      - name: length_m
+        data_type: bigint
+      - name: beam_m
+        data_type: bigint
+      - name: first_seen_at
+        data_type: timestamp with time zone
+      - name: last_seen_at
+        data_type: timestamp with time zone
+
+  - name: zone_event
+    description: >
+      Tankers entering and leaving terminal zones. Comparing draught_m on enter and exit hints
+      at loading or discharging, as far as the crew keeps it up to date.
+    data_tests:
+      - unique_key:
+          arguments:
+            columns: [mmsi, terminal_code, event_at]
+    columns:
+      - name: mmsi
+        data_type: bigint
+        constraints: [{type: not_null}]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_vessel')
+                field: mmsi
+      - name: terminal_code
+        description: Terminal in seeds/oil_terminals.csv.
+        data_type: varchar
+        constraints: [{type: not_null}]
+      - name: event_type
+        description: enter or exit.
+        data_type: varchar
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [enter, exit]
+      - name: event_at
+        description: First position seen on the new side of the edge.
+        data_type: timestamp with time zone
+        constraints: [{type: not_null}]
+      - name: minutes_since_previous_position
+        description: How late event_at can be; null if the ship was first seen inside.
+        data_type: double
+      - name: distance_km
+        data_type: double
+      - name: draught_m
+        data_type: double
+      - name: destination
+        data_type: varchar

@@ -128,6 +128,23 @@ def test_replayed_batch_does_not_duplicate_bronze(registry, tmp_path):
     assert len(read_table_dir(table_dir(warehouse, "pump_price_changed"))) == 1
 
 
+def test_event_repeated_in_one_batch_loads_once(registry, tmp_path):
+    # A run that failed after producing leaves both its events and the next run's copies unread.
+    warehouse = (tmp_path / "warehouse").as_uri()
+    messages = as_messages(produced(registry))
+    consumer = FakeConsumer([*messages, *messages])
+    consume.run_micro_batch(
+        consumer,
+        FakeProducer(),
+        deserializers(registry),
+        warehouse,
+        tmp_path / "dlt",
+        idle_seconds=0,
+    )
+    assert consumer.commits == 1
+    assert len(read_table_dir(table_dir(warehouse, "market_ticks"))) == 1
+
+
 def test_failed_load_commits_nothing(registry, tmp_path, monkeypatch):
     def broken_load(*args, **kwargs):
         raise OSError("bucket unreachable")

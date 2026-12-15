@@ -1,2 +1,7 @@
 project_id = "thai-fuel-lakehouse"
 region     = "us-central1"
+
+# AIS bridge VM (ADR-009); see "AIS bridge" in README.md before turning it on.
+# enable_ais_bridge       = true
+# kafka_bootstrap_servers = "HOST:PORT"
+# schema_registry_url     = "https://HOST:PORT"

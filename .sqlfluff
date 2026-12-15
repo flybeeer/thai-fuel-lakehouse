@@ -9,3 +9,7 @@ tab_space_size = 4
 
 [sqlfluff:rules:capitalisation.keywords]
 capitalisation_policy = lower
+
+[sqlfluff:templater:jinja]
+# Only plain macros: the generic tests in dbt/macros use tags that jinja alone cannot parse.
+load_macros_from_path = dbt/macros/distance_km.sql

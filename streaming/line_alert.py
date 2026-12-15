@@ -203,8 +203,7 @@ def connect() -> tuple[Any, dict[str, Deserializer]]:
     from confluent_kafka.schema_registry.avro import AvroDeserializer
 
     from streaming import events
-    from streaming.config import kafka_config, schema_registry
-    from streaming.produce import SCHEMAS
+    from streaming.config import SCHEMAS, kafka_config, schema_registry
 
     topic = PUMP_PRICE_CHANGED.name
     consumer = Consumer(

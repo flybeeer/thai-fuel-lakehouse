@@ -25,7 +25,14 @@ spike = []
 iceberg = ["pyiceberg[sql-sqlite]>=0.12"]
 
 [dependency-groups]
+# All that the AIS bridge VM installs (ADR-009); the rest of the stack is too big for e2-micro.
+ais-bridge = [
+    "confluent-kafka[avro,schemaregistry]>=2.6",
+    "pyais>=3.3",
+    "python-dotenv>=1.0",
+]
 dev = [
+    { include-group = "ais-bridge" },
     "dagster-webserver>=1.9",
     "pre-commit>=3.7",
     "pytest>=8.0",

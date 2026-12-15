@@ -38,3 +38,18 @@ seeds:
               arguments:
                 to: ref('products')
                 field: product_code
+
+  - name: oil_terminals
+    description: >
+      Norwegian oil and gas terminals with the radius that counts as being there. Coordinates
+      from Wikipedia. The AIS bridge reads the same file (streaming/ais.py).
+    config:
+      column_types:
+        terminal_code: varchar
+        terminal_name: varchar
+        latitude: double
+        longitude: double
+        zone_radius_km: double
+    columns:
+      - name: terminal_code
+        data_tests: [unique, not_null]
