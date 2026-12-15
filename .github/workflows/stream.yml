@@ -63,3 +63,11 @@ jobs:
         run: uv run dagster job execute -m orchestration.definitions -j stream
         env:
           LAKEHOUSE_BUCKET: ${{ vars.LAKEHOUSE_BUCKET }}
+      # Own consumer group (ADR-008): a failed bronze load must not hold back the alert.
+      # Off until the repo variable is set, so the workflow works without a LINE channel.
+      - name: Send LINE alerts
+        if: ${{ !cancelled() && vars.LINE_ALERT_ENABLED == 'true' }}
+        run: uv run python -m streaming.line_alert
+        env:
+          LAKEHOUSE_BUCKET: ${{ vars.LAKEHOUSE_BUCKET }}
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}

@@ -16,6 +16,28 @@ uv run python -m streaming.consume           # micro-batches until caught up
 uv run dagster job execute -m orchestration.definitions -j stream   # consume, as CI does
 ```
 
+## LINE alert (ADR-008)
+
+`streaming.line_alert` reads `pump.price_changed` in its own consumer group (`line-alert`), adds
+the latest Brent and USD/THB from `gold/fct_pump_price_daily`, and broadcasts one message per
+effective date to everyone who added the LINE Official Account as a friend.
+
+```powershell
+uv run python -m streaming.line_alert --dry-run   # print only; sends and commits nothing
+uv run python -m streaming.line_alert
+```
+
+Set up once, by hand:
+
+1. Create a LINE Official Account, enable the Messaging API for it in LINE Official Account
+   Manager, and add the account as a friend on your phone.
+2. In the LINE Developers Console, open the channel's **Messaging API** tab and issue a
+   long-lived **channel access token**.
+3. Put it in `.env` as `LINE_CHANNEL_ACCESS_TOKEN`. For GitHub Actions, add it as the secret
+   `LINE_CHANNEL_ACCESS_TOKEN` and set the variable `LINE_ALERT_ENABLED` to `true`.
+
+Each broadcast uses one message of the monthly quota per friend.
+
 ## Set up the Aiven service (by hand, once)
 
 1. Sign up at aiven.io and create a project. In the project, **Create service**, pick
