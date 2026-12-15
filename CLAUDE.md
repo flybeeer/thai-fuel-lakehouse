@@ -11,7 +11,7 @@ End-to-end open lakehouse for Thai fuel prices, built as a portfolio project by 
 - **Storage:** Apache Iceberg on GCS bucket `thai-fuel-lakehouse-data` (us-central1), medallion bronze/silver/gold.
 - **Transform:** dbt-core + DuckDB, SCD2 snapshots, model contracts, tests.
 - **Orchestration:** Dagster assets, run in GitHub Actions, started by cron-job.org (ADR-010).
-- **Serve:** MetricFlow, Evidence dashboard, LINE alert (subscribes to Kafka), read-only MCP server with allowlist + audit log.
+- **Serve:** MetricFlow, Observable Framework dashboard (ADR-011), LINE alert (subscribes to Kafka), read-only MCP server with allowlist + audit log.
 
 Decisions and their reasons are in `docs/adr/`. Read the relevant ADR before changing a design choice; if you change one, write a new ADR that supersedes it.
 
@@ -32,6 +32,7 @@ uv run dagster job execute -m orchestration.definitions -j daily   # the daily r
 uv run python -m streaming.admin ; uv run python -m streaming.produce ; uv run python -m streaming.consume
 uv run python -m streaming.line_alert --dry-run                    # LINE alert: print, send nothing
 uv run python -m streaming.ais_bridge --dry-run --seconds 900      # AIS bridge: print, send nothing
+uv run python -m semantic.export ; npm --prefix dashboard run dev  # metrics of the last build, then the dashboard
 ```
 
 Terraform (`infra/terraform`), run by the user, never applied by Claude:
@@ -76,6 +77,8 @@ terraform init ; terraform validate ; terraform plan
 | `transform/` | dbt runner, publish to Iceberg, dbt-duckdb GCS plugin |
 | `orchestration/` | Dagster definitions |
 | `streaming/` | Kafka producers, AIS bridge, consumer, Avro schemas |
+| `semantic/` | Runs MetricFlow's saved queries, writes files for the dashboard |
+| `dashboard/` | Observable Framework site |
 | `infra/terraform/` | GCS bucket, service account |
 | `docs/adr/` | Architecture decision records |
 | `scripts/` | One-off utilities |
@@ -89,7 +92,7 @@ terraform init ; terraform validate ; terraform plan
 5. Orchestration: Dagster assets + schedule, move LINE bot to read gold
 6. Streaming: Kafka topics with Avro schemas, micro-batch consumer, DLQ, LINE alert subscribes to `pump.price_changed`
 7. AIS: bridge on GCE e2-micro reading Kystverket NMEA over TCP, pyais decode, tanker + terminal filter, `dim_vessel`, `zone_event`
-8. Semantic layer + Evidence dashboard
+8. Semantic layer + dashboard (Observable Framework instead of Evidence, ADR-011)
 9. MCP server + governance (allowlist, audit log, column classification)
 10. Polish: README, diagram, cost table, blog post, demo video
 
@@ -108,8 +111,9 @@ terraform init ; terraform validate ; terraform plan
 - **Week 6 Kafka (done, merged in PR #5):** ADR-007. `streaming/`: topics `market.ticks`, `pump.price_changed`, `ais.messages`, `lakehouse.dlq` (4 of 5, 2 partitions); Avro schemas in `streaming/schemas/` via Karapace; stateless producers with deterministic event ids (`produce pump` from Bangchak today/tomorrow, `produce ticks` from Yahoo 1m bars); micro-batch consumer (poll until idle, upsert bronze on event_id, DLQ with headers, then commit) as Dagster asset `kafka_micro_batch`, job `stream`; `.github/workflows/stream.yml` every 4 h (Bangchak only at 19:00/23:00 Bangkok). mTLS client cert in `.kafka/` (git-ignored). Tests offline with fakes and `mock://` schema registry. Aiven service `kafka-352e499a` (Free-0, Kafka 4.3) created by hand in the Console on 2026-12-14; topics created; first real produce and consume wrote `bronze/market_ticks` on GCS. Client-certificate port differs from the SASL port; `KAFKA_BOOTSTRAP_SERVERS` is host:port only. Stream repo variables and secrets set.
 - **Stream in CI (2026-12-14):** `stream` run 49267483446 on main succeeded (WIF, cert secrets, 2 ticks into `bronze/market_ticks`, 0 DLQ); the workflow now runs every 4 h. No real `pump.price_changed` yet (Bangchak announced no change).
 - **LINE alert (merged in PR #6, 2026-12-15):** ADR-008. `streaming/line_alert.py` broadcasts `pump.price_changed` from its own consumer group `line-alert`, with Brent and USD/THB from gold; LINE's retry key (UUIDv5 of the event ids) removes duplicates. Dry run against real Kafka and gold works; nothing has been sent to LINE yet. The step in `stream.yml` is off until repo variable `LINE_ALERT_ENABLED` is `true`.
-- **Schedules (2026-12-15, branch `cron-job-org`):** ADR-010. GitHub's cron never started a run (cause unknown), so cron-job.org dispatches `daily` and `stream` through the API; the `schedule:` triggers are gone and `stream` has a boolean input `announcements`. The user creates the token and the three jobs (`orchestration/README.md`); until then start both workflows by hand every day.
+- **Schedules (merged in PR #8, 2026-12-15):** ADR-010. GitHub's cron never started a run (cause unknown), so cron-job.org dispatches `daily` and `stream` through the API; the `schedule:` triggers are gone and `stream` has a boolean input `announcements`. The user set up the three jobs; a test run of each succeeded on 2026-12-15. The first timed run was due at 19:00 Bangkok that day.
 - **Week 7 AIS (merged in PR #7, 2026-12-15):** ADR-009. `streaming/ais.py` (decode, tanker and terminal filter) and `streaming/ais_bridge.py` (TCP to `ais.messages`), bronze/silver `ais_tanker_position`, gold `dim_vessel` and `zone_event`, seed `oil_terminals` shared by the bridge and dbt. `infra/terraform/ais_bridge/` prepares the e2-micro VM, off by default; validated, not planned or applied, and its startup script has not run on Debian. The feed 153.44.253.27:5631 was unreachable worldwide on 2026-12-15, so no live data has been seen. The empty `bronze/ais_tanker_position` was created on GCS on 2026-12-15 (`python -m streaming.consume --create-ais-table`), so `daily` can build the models.
 - **Consumer fix (2026-12-15):** a batch holding the same `event_id` twice made the Iceberg upsert fail before the commit, blocking the topic for good; the consumer now keeps the last copy.
 - **Aiven credentials (2026-12-15):** `avnadmin` reset after the log leak. A reset also replaces the client certificate: update `.env`, `.kafka/service.cert`, `.kafka/service.key` and the secrets `SCHEMA_REGISTRY_PASSWORD`, `KAFKA_SSL_CERT`, `KAFKA_SSL_KEY` together. `stream` run 49487745328 succeeded with the new ones.
-- **Next:** the user sets up cron-job.org, then confirm that its runs appear; retry the AIS feed, then decide on the VM (its IPv4 address may cost about USD 3.65 a month); the user creates a LINE channel and sets its token and `LINE_ALERT_ENABLED`; watch for the first `pump.price_changed` event.
+- **Week 8 (2026-12-15, branch `week8-semantic-dashboard`):** ADR-011. Metrics in `dbt/models/semantic` (6 semantic models, 11 metrics, 3 saved queries), `dim_date` as time spine, `semantic/export.py`, static site in `dashboard/`, CI job `dashboard` on fixtures. Evidence was dropped: its current version needs a cloud warehouse and the old one is deprecated. The export and site are not in the daily job, and hosting is undecided.
+- **Next:** decide where to host the dashboard, then build it daily; confirm that cron-job.org's timed runs appear; retry the AIS feed, then decide on the VM (its IPv4 address may cost about USD 3.65 a month); the user creates a LINE channel and sets its token and `LINE_ALERT_ENABLED`; watch for the first `pump.price_changed` event.

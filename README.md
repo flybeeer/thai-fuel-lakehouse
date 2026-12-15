@@ -2,14 +2,14 @@
 
 End-to-end open lakehouse for Thai fuel prices: dlt, Kafka, Iceberg on GCS, dbt + DuckDB, Dagster, and a governed MCP server.
 
-> Status: **week 1 — foundation**. Most folders below are placeholders that later weeks fill in.
+> Status: **week 8 of 10**. Pipelines, models, metrics and the dashboard run; the MCP server comes next.
 
 ## What it does
 
 - **Batch:** daily pump prices (Bangchak), USD/THB (Bank of Thailand), Brent, and historical price structure (EPPO) land in a bronze layer via dlt.
 - **Stream:** 5-minute market ticks, pump price-change events, and AIS tanker positions (Kystverket, Norway) flow through Kafka into the same lakehouse.
 - **Transform:** dbt + DuckDB build silver and gold (medallion, SCD2 snapshots, model contracts) on Apache Iceberg in GCS.
-- **Serve:** MetricFlow metrics, an Evidence dashboard, a LINE alert that subscribes to price-change events, and a read-only MCP server with an allowlist and audit log so AI assistants query governed data.
+- **Serve:** MetricFlow metrics, an Observable Framework dashboard, a LINE alert that subscribes to price-change events, and a read-only MCP server with an allowlist and audit log so AI assistants query governed data.
 
 ## Repository layout
 
@@ -19,6 +19,8 @@ End-to-end open lakehouse for Thai fuel prices: dlt, Kafka, Iceberg on GCS, dbt 
 | `dbt/` | dbt project: silver, gold, snapshots, tests | 3–4 |
 | `orchestration/` | Dagster assets, schedules, sensors | 5 |
 | `streaming/` | Kafka producers, AIS bridge, micro-batch consumer | 6–7 |
+| `semantic/` | Exports the metrics defined in `dbt/models/semantic` | 8 |
+| `dashboard/` | Static dashboard on the exported metrics | 8 |
 | `infra/terraform/` | GCS bucket and service account | 1 |
 | `docs/adr/` | Architecture decision records | 1+ |
 | `scripts/` | One-off utilities (source spike) | 1 |

@@ -18,6 +18,7 @@ Each run starts from an empty DuckDB file, so a `--select` must include upstream
 | `models/bronze/` | Sources: the bronze Iceberg tables, read with `iceberg_scan` |
 | `models/silver/` | Cleaned, typed tables with enforced contracts; published to `<warehouse>/silver/` |
 | `models/gold/` | Facts and dimensions for dashboards and the MCP server; published to `<warehouse>/gold/` |
+| `models/semantic/` | Semantic models, metrics and saved queries for MetricFlow (ADR-011) |
 | `seeds/` | `products` (unit, fuel group per product_code) and `bangchak_products` (name → code) |
 | `macros/` | `unique_key` and `within_range` generic tests, schema naming |
 | `tests/` | Singular tests: SCD2 intervals, EPPO min/avg/max order |
@@ -35,6 +36,7 @@ Each run starts from an empty DuckDB file, so a `--select` must include upstream
 
 | Table | Grain | Notes |
 | --- | --- | --- |
+| `dim_date` | day | Calendar from 2003 to today; MetricFlow's time spine |
 | `dim_product` | product_code | Fuel group, unit, whether EPPO and Bangchak carry it |
 | `fct_pump_price_daily` | day × Bangchak product | Pump price, USD/THB and Brent as of that day, Brent in THB/litre, pump minus Brent |
 | `fct_retail_price_monthly` | month × EPPO product | Retail min/avg/max since 2003 with monthly USD/THB and Brent (from 2007-08) |
@@ -46,3 +48,14 @@ taxes, the oil fund, refining and retail margins together.
 
 `loaded_at_field` is `fetched_at_utc`. Daily sources warn after 2 days and error after 4; EPPO,
 downloaded by hand each month, warns after 45 and errors after 75.
+
+## Metrics
+
+`models/semantic/` defines the metrics once, for the dashboard and later the MCP server:
+
+```powershell
+uv run python -m semantic.export        # saved queries and definitions, for the dashboard
+```
+
+Every price metric is an unweighted average, because no source reports volumes. Group by product
+when comparing periods: an average over all products shifts when one enters or leaves the market.

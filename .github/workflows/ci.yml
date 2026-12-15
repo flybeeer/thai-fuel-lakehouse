@@ -26,3 +26,24 @@ jobs:
       # Offline: fixtures only, local warehouse, no cloud credentials in this workflow.
       - name: Test
         run: uv run pytest -q
+
+  # Fixtures -> dbt build -> metrics -> static site, so a renamed metric cannot break a page unseen.
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OBSERVABLE_TELEMETRY_DISABLE: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: uv sync --frozen
+      - run: uv run python -m scripts.sample_dashboard_data
+      - run: npm --prefix dashboard ci
+      - run: npm --prefix dashboard run build

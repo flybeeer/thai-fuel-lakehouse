@@ -1,0 +1,127 @@
+version: 2
+
+# What the metrics are computed from (ADR-011). Prices are averaged, never summed, and every
+# average over products or months is unweighted: no source reports volumes.
+semantic_models:
+  - name: products
+    description: Fuel products across EPPO and Bangchak.
+    model: ref('dim_product')
+    entities:
+      - name: product
+        type: primary
+        expr: product_code
+    dimensions:
+      - name: fuel_group
+        type: categorical
+      - name: unit
+        type: categorical
+
+  - name: retail_prices
+    description: EPPO's Bangkok retail price per month and product, next to Brent in baht.
+    model: ref('fct_retail_price_monthly')
+    defaults:
+      agg_time_dimension: price_month
+    primary_entity: retail_price
+    entities:
+      - name: product
+        type: foreign
+        expr: product_code
+    dimensions:
+      - name: price_month
+        type: time
+        type_params:
+          time_granularity: month
+      - name: unit
+        description: Filters the metrics to THB/litre; LPG sold by the kilogram is not comparable.
+        type: categorical
+    measures:
+      - name: retail_price_avg
+        agg: average
+        expr: retail_wavg_thb
+      - name: retail_price_with_brent_avg
+        description: Only months that have a Brent price, so ratios compare the same months.
+        agg: average
+        expr: case when brent_thb_per_litre_avg is not null then retail_wavg_thb end
+      - name: retail_crude_cost_avg
+        agg: average
+        expr: brent_thb_per_litre_avg
+      - name: retail_margin_over_crude_avg
+        agg: average
+        expr: retail_minus_brent_thb_per_litre
+
+  - name: pump_prices
+    description: Bangchak's pump price per day and product, next to Brent in baht.
+    model: ref('fct_pump_price_daily')
+    defaults:
+      agg_time_dimension: price_date
+    primary_entity: pump_price
+    entities:
+      - name: product
+        type: foreign
+        expr: product_code
+    dimensions:
+      - name: price_date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: bangchak_product_name
+        type: categorical
+    measures:
+      - name: pump_price_avg
+        agg: average
+        expr: pump_price_thb_per_litre
+      - name: pump_margin_over_crude_avg
+        agg: average
+        expr: pump_minus_brent_thb_per_litre
+
+  # Brent and the exchange rate come from silver: the facts repeat them once per product, which
+  # would weight their averages by the number of products on sale.
+  - name: brent_prices
+    description: Brent front-month close per trading day.
+    model: ref('brent_daily')
+    defaults:
+      agg_time_dimension: trade_date
+    primary_entity: brent_price
+    dimensions:
+      - name: trade_date
+        type: time
+        type_params:
+          time_granularity: day
+    measures:
+      - name: brent_close_avg
+        agg: average
+        expr: close_usd_per_bbl
+
+  - name: exchange_rates
+    description: Bank of Thailand USD/THB reference rate per business day.
+    model: ref('usd_thb_daily')
+    defaults:
+      agg_time_dimension: rate_date
+    primary_entity: exchange_rate
+    dimensions:
+      - name: rate_date
+        type: time
+        type_params:
+          time_granularity: day
+    measures:
+      - name: usd_thb_avg
+        agg: average
+        expr: thb_per_usd
+
+  - name: zone_events
+    description: Tankers entering and leaving Norwegian terminal zones.
+    model: ref('zone_event')
+    defaults:
+      agg_time_dimension: event_at
+    primary_entity: zone_event
+    dimensions:
+      - name: event_at
+        type: time
+        type_params:
+          time_granularity: day
+      - name: terminal_code
+        type: categorical
+    measures:
+      - name: tanker_arrivals_count
+        agg: sum
+        expr: case when event_type = 'enter' then 1 else 0 end

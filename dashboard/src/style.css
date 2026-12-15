@@ -1,0 +1,65 @@
+@import url("observablehq:default.css");
+@import url("observablehq:theme-air.css") (prefers-color-scheme: light);
+@import url("observablehq:theme-near-midnight.css") (prefers-color-scheme: dark);
+@import url("observablehq:theme-alt.css");
+@import url("observablehq:theme-wide.css");
+
+/* One colour per thing on every page: the price people pay, crude oil, and what lies between. */
+:root {
+  --series-price: #257de0;
+  --series-crude: #f47230;
+  --series-rest: #00b894;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --series-price: #338ced;
+    --series-crude: #e76624;
+    --series-rest: #00a888;
+  }
+}
+
+h1,
+h2,
+h3,
+p,
+table,
+figure {
+  max-width: none;
+}
+
+.card h2 {
+  font-size: 1rem;
+}
+
+.card h3 {
+  font-size: 0.85rem;
+  font-weight: normal;
+  color: var(--theme-foreground-muted);
+}
+
+.tile .value {
+  font: 600 2rem/1.2 var(--sans-serif);
+}
+
+.tile .detail {
+  font: 0.8rem var(--sans-serif);
+  color: var(--theme-foreground-muted);
+}
+
+.legend {
+  display: flex;
+  gap: 1rem;
+  margin: 0.5rem 0;
+  font: 0.8rem var(--sans-serif);
+  color: var(--theme-foreground);
+}
+
+.legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 0.4rem;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
