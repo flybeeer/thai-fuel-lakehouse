@@ -21,11 +21,18 @@ class Topic:
 
 MARKET_TICKS = Topic("market.ticks")
 PUMP_PRICE_CHANGED = Topic("pump.price_changed")
-AIS_MESSAGES = Topic("ais.messages")  # week 7
+AIS_MESSAGES = Topic("ais.messages")
 DEAD_LETTERS = Topic("lakehouse.dlq")
 
 # The free tier allows five topics; one is kept spare.
 TOPICS = (MARKET_TICKS, PUMP_PRICE_CHANGED, AIS_MESSAGES, DEAD_LETTERS)
+
+# Topic -> Avro schema file in streaming/schemas/.
+SCHEMAS = {
+    MARKET_TICKS.name: "market_tick",
+    PUMP_PRICE_CHANGED.name: "pump_price_changed",
+    AIS_MESSAGES.name: "ais_tanker_position",
+}
 
 CONSUMER_GROUP = "lakehouse-bronze"
 

@@ -34,3 +34,10 @@ sources:
           freshness:
             warn_after: {count: 45, period: day}
             error_after: {count: 75, period: day}
+      - name: ais_tanker_position
+        description: >
+          Tanker positions near Norwegian terminals, from Kystverket's open AIS feed through
+          Kafka, upserted on event_id (ADR-009).
+        config:
+          # No freshness yet: the bridge VM is optional and the feed has outages.
+          freshness: null

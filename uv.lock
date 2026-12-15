@@ -3557,6 +3557,18 @@ wheels = [
 ]
 
 [[package]]
+name = "pyais"
+version = "3.3.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "attrs" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/75/8e/f22503cfdf619eceade69c5bd61f9511386d9b90264c5651235513643cf2/pyais-3.3.1.tar.gz", hash = "sha256:4ba82bcbd0487b3a34e1bf864e40904d7ed010bb42026756ed6492f8233b2759", size = 168014, upload-time = "2026-10-11T13:27:36.334Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/eb/2e02e75685b4a5bc83abef3b813ed150a236f76e1faa749489074bd9536b/pyais-3.3.1-py3-none-any.whl", hash = "sha256:0ad45f232639cfec7eadb20228a0402e5a0c81e46d3a32a8229eeb384199a093", size = 88329, upload-time = "2026-10-11T13:27:34.788Z" },
+]
+
+[[package]]
 name = "pyarrow"
 version = "26.0.1"
 source = { registry = "https://pypi.org/simple" }
@@ -4944,10 +4956,18 @@ iceberg = [
 ]
 
 [package.dev-dependencies]
+ais-bridge = [
+    { name = "confluent-kafka", extra = ["avro", "schemaregistry"] },
+    { name = "pyais" },
+    { name = "python-dotenv" },
+]
 dev = [
+    { name = "confluent-kafka", extra = ["avro", "schemaregistry"] },
     { name = "dagster-webserver" },
     { name = "pre-commit" },
+    { name = "pyais" },
     { name = "pytest" },
+    { name = "python-dotenv" },
     { name = "ruff" },
     { name = "sqlfluff" },
 ]
@@ -4969,10 +4989,18 @@ requires-dist = [
 provides-extras = ["spike", "iceberg"]
 
 [package.metadata.requires-dev]
+ais-bridge = [
+    { name = "confluent-kafka", extras = ["avro", "schemaregistry"], specifier = ">=2.6" },
+    { name = "pyais", specifier = ">=3.3" },
+    { name = "python-dotenv", specifier = ">=1.0" },
+]
 dev = [
+    { name = "confluent-kafka", extras = ["avro", "schemaregistry"], specifier = ">=2.6" },
     { name = "dagster-webserver", specifier = ">=1.9" },
     { name = "pre-commit", specifier = ">=3.7" },
+    { name = "pyais", specifier = ">=3.3" },
     { name = "pytest", specifier = ">=8.0" },
+    { name = "python-dotenv", specifier = ">=1.0" },
     { name = "ruff", specifier = ">=0.6" },
     { name = "sqlfluff", specifier = ">=3.0" },
 ]

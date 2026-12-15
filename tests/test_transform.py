@@ -13,6 +13,9 @@ import pytest
 
 from ingestion import bangchak, bot_fx, brent, eppo
 from ingestion.lake import read_table_dir, table_dir
+from streaming.config import AIS_MESSAGES
+from streaming.consume import Batch, create_ais_table
+from streaming.consume import load as load_stream
 from transform.build import BuildFailedError, Paths, check_freshness, run
 from transform.publish import Model, publishable_models
 
@@ -31,6 +34,8 @@ def load_bronze(warehouse, pipelines, bot_payload=None, fetched_at=FETCHED_AT):
     bot_fx.load(bot_payload or payload("bot_fx.json"), warehouse, fetched_at, pipelines)
     bangchak.load(payload("bangchak_redacted.json"), warehouse, fetched_at, pipelines)
     eppo.load(payload("eppo_p09_sample.json"), "P09.xls", warehouse, fetched_at, pipelines)
+    # No AIS message has arrived yet: the models must build on the empty table.
+    create_ais_table(warehouse, pipelines)
 
 
 def silver(warehouse, table, order_by=None):
@@ -215,3 +220,76 @@ def test_failed_test_blocks_publish(tmp_path):
         run(warehouse, Paths.under(tmp_path / "dbt"), pipelines_dir=tmp_path / "dlt")
 
     assert not (tmp_path / "warehouse" / "silver").exists()
+
+
+def ais_row(minute, latitude, draught=8.0, mmsi=257000001, name="TEST TANKER"):
+    """A position due north of Mongstad's longitude, so the latitude sets the distance."""
+    received_at = FETCHED_AT + timedelta(minutes=minute)
+    return {
+        "event_id": f"{mmsi}-{minute}",
+        "mmsi": mmsi,
+        "received_at": received_at,
+        "latitude": latitude,
+        "longitude": 5.033,
+        "speed_knots": 0.1,
+        "course_degrees": None,
+        "nav_status": 5,
+        "imo": 9000001,
+        "ship_name": name,
+        "call_sign": None,
+        "ship_type": 80,
+        "length_m": 250,
+        "beam_m": 44,
+        "draught_m": draught,
+        "destination": "MONGSTAD",
+        "kafka_partition": 0,
+        "kafka_offset": minute,
+        "consumed_at_utc": received_at,
+    }
+
+
+def test_ais_models_build_empty_before_the_first_message(built):
+    for schema, table in (
+        ("silver", "ais_tanker_position"),
+        ("gold", "dim_vessel"),
+        ("gold", "zone_event"),
+    ):
+        assert read_table_dir(table_dir(built, table, schema)) == []
+
+
+def test_zone_events_mark_each_crossing_once(tmp_path):
+    warehouse = (tmp_path / "warehouse").as_uri()
+    pipelines = tmp_path / "dlt"
+    load_bronze(warehouse, pipelines)
+    outside, inside = 60.95, 60.82  # about 15 km and 1 km from Mongstad
+    rows = [
+        ais_row(0, outside, name="OLD NAME"),
+        ais_row(10, inside),
+        ais_row(20, inside),
+        ais_row(50, outside, draught=14.5),
+        # Already moored the first time it is seen, and never seen leaving.
+        ais_row(5, inside, mmsi=257000002),
+    ]
+    load_stream(Batch(rows={AIS_MESSAGES.name: rows}), warehouse, pipelines)
+
+    run(warehouse, Paths.under(tmp_path / "dbt"), pipelines_dir=pipelines)
+
+    events = [
+        (
+            row["mmsi"],
+            row["terminal_code"],
+            row["event_type"],
+            row["event_at"] - FETCHED_AT,
+            row["minutes_since_previous_position"],
+            row["draught_m"],
+        )
+        for row in gold(warehouse, "zone_event", "mmsi, event_at")
+    ]
+    assert events == [
+        (257000001, "mongstad", "enter", timedelta(minutes=10), 10.0, 8.0),
+        (257000001, "mongstad", "exit", timedelta(minutes=50), 30.0, 14.5),
+        (257000002, "mongstad", "enter", timedelta(minutes=5), None, 8.0),
+    ]
+    ship = gold(warehouse, "dim_vessel", "mmsi")[0]
+    assert ship["ship_name"] == "TEST TANKER"
+    assert ship["last_seen_at"] - ship["first_seen_at"] == timedelta(minutes=50)

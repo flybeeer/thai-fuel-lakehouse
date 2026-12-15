@@ -1,0 +1,3 @@
+# The VM runs this with bash; a Windows checkout must not turn it into CRLF.
+*.tftpl text eol=lf
+*.nmea text eol=lf

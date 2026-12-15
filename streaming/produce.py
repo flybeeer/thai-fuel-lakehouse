@@ -22,11 +22,17 @@ from confluent_kafka.serialization import MessageField, SerializationContext, St
 
 from ingestion import bangchak
 from streaming import events
-from streaming.config import MARKET_TICKS, PUMP_PRICE_CHANGED, Topic, kafka_config, schema_registry
+from streaming.config import (
+    MARKET_TICKS,
+    PUMP_PRICE_CHANGED,
+    SCHEMAS,
+    Topic,
+    kafka_config,
+    schema_registry,
+)
 
 # Symbol -> currency of its price.
 MARKET_SYMBOLS = {"BZ=F": "USD", "THB=X": "THB"}
-SCHEMAS = {MARKET_TICKS.name: "market_tick", PUMP_PRICE_CHANGED.name: "pump_price_changed"}
 
 
 class DeliveryError(RuntimeError):

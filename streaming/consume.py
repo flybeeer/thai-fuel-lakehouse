@@ -1,6 +1,7 @@
 """Micro-batch consumer: Kafka topics into bronze Iceberg tables, bad messages to the DLQ.
 
     uv run python -m streaming.consume
+    uv run python -m streaming.consume --create-ais-table   # once, before the first AIS message
 
 Order per batch (ADR-007): poll until idle or full, write good records to bronze, send bad ones
 to lakehouse.dlq, and only then commit offsets. A crash before the commit replays the batch;
@@ -9,6 +10,7 @@ the upsert on event_id absorbs the replay, so bronze sees each event once.
 
 from __future__ import annotations
 
+import argparse
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -21,17 +23,40 @@ from confluent_kafka import KafkaException
 from confluent_kafka.serialization import MessageField, SerializationContext
 
 from ingestion.lake import bronze_pipeline
-from streaming.config import DEAD_LETTERS, MARKET_TICKS, PUMP_PRICE_CHANGED
+from streaming.config import AIS_MESSAGES, DEAD_LETTERS, MARKET_TICKS, PUMP_PRICE_CHANGED
 
-TABLES = {MARKET_TICKS.name: "market_ticks", PUMP_PRICE_CHANGED.name: "pump_price_changed"}
+TABLES = {
+    MARKET_TICKS.name: "market_ticks",
+    PUMP_PRICE_CHANGED.name: "pump_price_changed",
+    AIS_MESSAGES.name: "ais_tanker_position",
+}
 LINEAGE_COLUMNS: dict[str, dict[str, Any]] = {
     "kafka_partition": {"data_type": "bigint", "nullable": False},
     "kafka_offset": {"data_type": "bigint", "nullable": False},
     "consumed_at_utc": {"data_type": "timestamp", "nullable": False},
 }
 # Nullable fields need a type up front: a batch where every value is null cannot imply one.
-NULLABLE_COLUMNS: dict[str, dict[str, dict[str, Any]]] = {
+# AIS lists every column, so its table can also be created before the first message.
+TYPED_COLUMNS: dict[str, dict[str, dict[str, Any]]] = {
     PUMP_PRICE_CHANGED.name: {"announced_at": {"data_type": "timestamp"}},
+    AIS_MESSAGES.name: {
+        "event_id": {"data_type": "text", "nullable": False},
+        "mmsi": {"data_type": "bigint", "nullable": False},
+        "received_at": {"data_type": "timestamp", "nullable": False},
+        "latitude": {"data_type": "double", "nullable": False},
+        "longitude": {"data_type": "double", "nullable": False},
+        "speed_knots": {"data_type": "double"},
+        "course_degrees": {"data_type": "double"},
+        "nav_status": {"data_type": "bigint"},
+        "imo": {"data_type": "bigint"},
+        "ship_name": {"data_type": "text"},
+        "call_sign": {"data_type": "text"},
+        "ship_type": {"data_type": "bigint", "nullable": False},
+        "length_m": {"data_type": "bigint"},
+        "beam_m": {"data_type": "bigint"},
+        "draught_m": {"data_type": "double"},
+        "destination": {"data_type": "text"},
+    },
 }
 MAX_MESSAGES = 5000
 IDLE_SECONDS = 10.0
@@ -64,6 +89,9 @@ def check_business_rules(topic: str, record: Mapping[str, Any]) -> None:
         for name in ("previous_price_thb", "new_price_thb"):
             if not record[name] > 0:
                 raise ValueError(f"{name} must be positive, got {record[name]}")
+    if topic == AIS_MESSAGES.name:
+        if abs(record["latitude"]) > 90 or abs(record["longitude"]) > 180:
+            raise ValueError(f"no such place: {record['latitude']}, {record['longitude']}")
 
 
 def split(
@@ -114,7 +142,7 @@ def bronze_resource(topic: str, rows: list[dict[str, Any]]):
         primary_key="event_id",
         write_disposition={"disposition": "merge", "strategy": "upsert"},
         table_format="iceberg",
-        columns={**LINEAGE_COLUMNS, **NULLABLE_COLUMNS.get(topic, {})},
+        columns={**LINEAGE_COLUMNS, **TYPED_COLUMNS.get(topic, {})},
     )
     def resource():
         yield rows
@@ -122,8 +150,56 @@ def bronze_resource(topic: str, rows: list[dict[str, Any]]):
     return resource
 
 
+def latest_per_event(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One row per event_id, the last one read.
+
+    The Iceberg upsert refuses a batch that repeats a key. Producers re-send events, so after a
+    missed run one batch can hold both copies, and failing on it would block the topic for good.
+    """
+    return list({row["event_id"]: row for row in rows}.values())
+
+
+def create_ais_table(warehouse: str, pipelines_dir: Path | None = None) -> None:
+    """Create bronze/ais_tanker_position without rows; leaves an existing table's rows alone.
+
+    The dbt models read this table, and would fail until the bridge has sent its first message.
+    """
+
+    import pyarrow as pa
+
+    arrow_types = {
+        "text": pa.string(),
+        "bigint": pa.int64(),
+        "double": pa.float64(),
+        "timestamp": pa.timestamp("us", tz="UTC"),
+    }
+    # dlt adds its own two columns to rows but not to Arrow tables, and Iceberg cannot add a
+    # required column later.
+    dlt_columns = {
+        name: {"data_type": "text", "nullable": False} for name in ("_dlt_load_id", "_dlt_id")
+    }
+    columns = {**TYPED_COLUMNS[AIS_MESSAGES.name], **LINEAGE_COLUMNS, **dlt_columns}
+    schema = pa.schema(
+        [
+            pa.field(name, arrow_types[column["data_type"]], nullable=column.get("nullable", True))
+            for name, column in columns.items()
+        ]
+    )
+    empty = dlt.resource(
+        schema.empty_table(),
+        name=TABLES[AIS_MESSAGES.name],
+        primary_key="event_id",
+        write_disposition={"disposition": "merge", "strategy": "upsert"},
+        table_format="iceberg",
+        columns=columns,
+    )
+    bronze_pipeline("kafka", warehouse, pipelines_dir).run(empty)
+
+
 def load(batch: Batch, warehouse: str, pipelines_dir: Path | None = None) -> Any:
-    resources = [bronze_resource(topic, rows) for topic, rows in batch.rows.items() if rows]
+    resources = [
+        bronze_resource(topic, latest_per_event(rows)) for topic, rows in batch.rows.items() if rows
+    ]
     if not resources:
         return None
     return bronze_pipeline("kafka", warehouse, pipelines_dir).run(resources)
@@ -204,8 +280,7 @@ def connect() -> tuple[Any, Any, dict[str, Deserializer]]:
     from confluent_kafka.schema_registry.avro import AvroDeserializer
 
     from streaming import events
-    from streaming.config import CONSUMER_GROUP, kafka_config, schema_registry
-    from streaming.produce import SCHEMAS
+    from streaming.config import CONSUMER_GROUP, SCHEMAS, kafka_config, schema_registry
 
     registry = schema_registry()
     consumer = Consumer(
@@ -231,7 +306,15 @@ def main() -> None:
 
     from ingestion.lake import warehouse_url
 
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--create-ais-table", action="store_true", help="create the empty AIS table and stop"
+    )
+    args = parser.parse_args()
     load_dotenv()
+    if args.create_ais_table:
+        create_ais_table(warehouse_url())
+        return
     consumer, producer, deserializers = connect()
     try:
         for batch in run_until_idle(consumer, producer, deserializers, warehouse_url()):

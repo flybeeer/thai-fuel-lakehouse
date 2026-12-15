@@ -32,3 +32,27 @@ variable "github_repository_id" {
   type        = string
   default     = "1492367673"
 }
+
+variable "enable_ais_bridge" {
+  description = "Create the AIS bridge VM and what it needs (ADR-009)."
+  type        = bool
+  default     = false
+}
+
+variable "kafka_bootstrap_servers" {
+  description = "host:port of the Kafka service. Only used by the AIS bridge."
+  type        = string
+  default     = ""
+}
+
+variable "schema_registry_url" {
+  description = "Karapace URL, https://host:port, without credentials. Only used by the AIS bridge."
+  type        = string
+  default     = ""
+}
+
+variable "schema_registry_user" {
+  description = "Schema registry user. Its password goes into Secret Manager by hand."
+  type        = string
+  default     = "avnadmin"
+}

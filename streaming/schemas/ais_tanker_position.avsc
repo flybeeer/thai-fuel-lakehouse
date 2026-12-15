@@ -1,0 +1,24 @@
+{
+  "type": "record",
+  "name": "AisTankerPosition",
+  "namespace": "th.fuel.lakehouse",
+  "doc": "Position of a tanker near a Norwegian oil or gas terminal, with the ship's latest static data. At most one per ship and ten-minute slot. Source: Kystverket open AIS (NLOD).",
+  "fields": [
+    {"name": "event_id", "type": "string", "doc": "sha256 of mmsi and the start of the ten-minute slot."},
+    {"name": "mmsi", "type": "long", "doc": "Maritime Mobile Service Identity of the transponder."},
+    {"name": "received_at", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "When the shore station heard the position, UTC."},
+    {"name": "latitude", "type": "double"},
+    {"name": "longitude", "type": "double"},
+    {"name": "speed_knots", "type": ["null", "double"], "default": null, "doc": "Speed over ground."},
+    {"name": "course_degrees", "type": ["null", "double"], "default": null, "doc": "Course over ground."},
+    {"name": "nav_status", "type": ["null", "int"], "default": null, "doc": "AIS navigational status, e.g. 0 under way, 1 at anchor, 5 moored."},
+    {"name": "imo", "type": ["null", "long"], "default": null},
+    {"name": "ship_name", "type": ["null", "string"], "default": null},
+    {"name": "call_sign", "type": ["null", "string"], "default": null},
+    {"name": "ship_type", "type": "int", "doc": "AIS ship type; 80-89 are tankers."},
+    {"name": "length_m", "type": ["null", "int"], "default": null},
+    {"name": "beam_m", "type": ["null", "int"], "default": null},
+    {"name": "draught_m", "type": ["null", "double"], "default": null, "doc": "Typed in by the crew, so it can lag behind loading."},
+    {"name": "destination", "type": ["null", "string"], "default": null, "doc": "Free text typed in by the crew."}
+  ]
+}
