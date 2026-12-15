@@ -250,3 +250,6 @@ dbt/logs/
 
 # Bangchak fixtures can reveal the unofficial endpoint; review before committing
 tests/fixtures/bangchak.json
+
+# MCP audit log: holds the questions people asked
+logs/

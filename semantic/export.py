@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import datetime
 from pathlib import Path
 
 import duckdb
@@ -65,10 +66,27 @@ class Metrics:
     def saved_query_sql(self, name: str) -> str:
         return self._sql(MetricFlowQueryRequest.create(saved_query_name=name))
 
-    def sql(self, metrics: list[str], group_by: list[str]) -> str:
+    def group_bys(self, metric: str) -> list[str]:
+        """Every name ``metric`` can be grouped by, time in each granularity included."""
+        items = self._engine.list_group_bys([metric], include_derived_time_granularities=True)
+        # Entities, such as product, carry only a name.
+        return sorted({getattr(item, "dunder_name", None) or item.name for item in items})
+
+    def sql(
+        self,
+        metrics: list[str],
+        group_by: list[str],
+        start: datetime | None = None,
+        end: datetime | None = None,
+    ) -> str:
         """SQL for an ad hoc query, with names as in `mf query --metrics ... --group-by ...`."""
         return self._sql(
-            MetricFlowQueryRequest.create(metric_names=metrics, group_by_names=group_by)
+            MetricFlowQueryRequest.create(
+                metric_names=metrics,
+                group_by_names=group_by,
+                time_constraint_start=start,
+                time_constraint_end=end,
+            )
         )
 
     def _sql(self, request: MetricFlowQueryRequest) -> str:

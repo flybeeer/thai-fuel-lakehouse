@@ -44,6 +44,11 @@ Each run starts from an empty DuckDB file, so a `--select` must include upstream
 Brent is converted with that trading day's BOT rate before averaging. "Pump minus Brent" covers
 taxes, the oil fund, refining and retail margins together.
 
+## Classification
+
+Every silver and gold column has a `classification` (`public`, `internal` or `restricted`), and
+models with `meta.mcp: true` are served to AI assistants. See `mcp_server/README.md`.
+
 ## Freshness
 
 `loaded_at_field` is `fetched_at_utc`. Daily sources warn after 2 days and error after 4; EPPO,
@@ -51,7 +56,7 @@ downloaded by hand each month, warns after 45 and errors after 75.
 
 ## Metrics
 
-`models/semantic/` defines the metrics once, for the dashboard and later the MCP server:
+`models/semantic/` defines the metrics once, for the dashboard and the MCP server:
 
 ```powershell
 uv run python -m semantic.export        # saved queries and definitions, for the dashboard

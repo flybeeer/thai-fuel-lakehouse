@@ -2,6 +2,7 @@ version: 2
 
 models:
   - name: brent_daily
+    config: {meta: {mcp: true}}
     description: Brent crude futures (BZ=F) daily bars in USD per barrel, one row per trading day.
     data_tests:
       - unique_key:
@@ -9,44 +10,57 @@ models:
             columns: [symbol, trade_date]
     columns:
       - name: trade_date
+        config: {meta: {classification: public}}
         data_type: date
         constraints: [{type: not_null}]
       - name: symbol
+        config: {meta: {classification: public}}
         data_type: varchar
         constraints: [{type: not_null}]
       - name: open_usd_per_bbl
+        config: {meta: {classification: public}}
         data_type: double
       - name: high_usd_per_bbl
+        config: {meta: {classification: public}}
         data_type: double
       - name: low_usd_per_bbl
+        config: {meta: {classification: public}}
         data_type: double
       - name: close_usd_per_bbl
+        config: {meta: {classification: public}}
         data_type: double
         constraints: [{type: not_null}]
         data_tests:
           - within_range:
               arguments: {min_value: 5, max_value: 300}
       - name: contracts_traded
+        config: {meta: {classification: public}}
         data_type: bigint
       - name: fetched_at_utc
+        config: {meta: {classification: internal}}
         data_type: timestamp with time zone
 
   - name: usd_thb_daily
+    config: {meta: {mcp: true}}
     description: Bank of Thailand USD/THB reference rate (baht per US dollar), one row per business day.
     columns:
       - name: rate_date
+        config: {meta: {classification: public}}
         data_type: date
         constraints: [{type: not_null}]
         data_tests: [unique]
       - name: thb_per_usd
+        config: {meta: {classification: public}}
         data_type: double
         constraints: [{type: not_null}]
         data_tests:
           - within_range:
               arguments: {min_value: 20, max_value: 60}
       - name: source_last_updated
+        config: {meta: {classification: internal}}
         data_type: date
       - name: fetched_at_utc
+        config: {meta: {classification: internal}}
         data_type: timestamp with time zone
 
   - name: eppo_retail_price_monthly
@@ -59,38 +73,48 @@ models:
             columns: [price_month, product_code]
     columns:
       - name: price_month
+        config: {meta: {classification: public}}
         description: First day of the month.
         data_type: date
         constraints: [{type: not_null}]
       - name: product_code
+        config: {meta: {classification: public}}
         data_type: varchar
         constraints: [{type: not_null}]
       - name: fuel_group
+        config: {meta: {classification: public}}
         data_type: varchar
         data_tests: [not_null]
       - name: product_header
+        config: {meta: {classification: internal}}
         data_type: varchar
       - name: unit
+        config: {meta: {classification: public}}
         data_type: varchar
         data_tests: [not_null]
       - name: min_thb
+        config: {meta: {classification: public}}
         data_type: double
         data_tests:
           - within_range:
               arguments: {min_value: 1, max_value: 100}
       - name: wavg_thb
+        config: {meta: {classification: public}}
         data_type: double
         data_tests:
           - within_range:
               arguments: {min_value: 1, max_value: 100}
       - name: max_thb
+        config: {meta: {classification: public}}
         data_type: double
         data_tests:
           - within_range:
               arguments: {min_value: 1, max_value: 100}
       - name: source_file
+        config: {meta: {classification: internal}}
         data_type: varchar
       - name: fetched_at_utc
+        config: {meta: {classification: internal}}
         data_type: timestamp with time zone
 
   - name: bangchak_pump_price_history
@@ -104,27 +128,34 @@ models:
             columns: [product_name, valid_from]
     columns:
       - name: product_name
+        config: {meta: {classification: public}}
         data_type: varchar
         constraints: [{type: not_null}]
       - name: price_thb_per_litre
+        config: {meta: {classification: public}}
         data_type: double
         constraints: [{type: not_null}]
         data_tests:
           - within_range:
               arguments: {min_value: 5, max_value: 100}
       - name: valid_from
+        config: {meta: {classification: public}}
         data_type: date
         constraints: [{type: not_null}]
       - name: last_seen_on
+        config: {meta: {classification: public}}
         description: Last fetch day that still showed this price.
         data_type: date
         constraints: [{type: not_null}]
       - name: first_seen_oil_price_id
+        config: {meta: {classification: internal}}
         description: Bangchak's announcement id on the first day the price was seen.
         data_type: bigint
       - name: valid_to
+        config: {meta: {classification: public}}
         data_type: date
       - name: is_latest
+        config: {meta: {classification: public}}
         data_type: boolean
 
   - name: ais_tanker_position
@@ -133,51 +164,67 @@ models:
       and ten-minute slot, with the particulars the ship sent last.
     columns:
       - name: event_id
+        config: {meta: {classification: internal}}
         data_type: varchar
         constraints: [{type: not_null}]
         data_tests: [unique]
       - name: mmsi
+        config: {meta: {classification: restricted}}
         data_type: bigint
         constraints: [{type: not_null}]
       - name: received_at
+        config: {meta: {classification: public}}
         data_type: timestamp with time zone
         constraints: [{type: not_null}]
       - name: latitude
+        config: {meta: {classification: public}}
         data_type: double
         constraints: [{type: not_null}]
         data_tests:
           - within_range:
               arguments: {min_value: 55, max_value: 75}
       - name: longitude
+        config: {meta: {classification: public}}
         data_type: double
         constraints: [{type: not_null}]
         data_tests:
           - within_range:
               arguments: {min_value: 0, max_value: 35}
       - name: speed_knots
+        config: {meta: {classification: public}}
         data_type: double
       - name: course_degrees
+        config: {meta: {classification: public}}
         data_type: double
       - name: nav_status
+        config: {meta: {classification: public}}
         description: "AIS code, e.g. 0 under way, 1 at anchor, 5 moored."
         data_type: bigint
       - name: imo
+        config: {meta: {classification: restricted}}
         data_type: bigint
       - name: ship_name
+        config: {meta: {classification: restricted}}
         data_type: varchar
       - name: call_sign
+        config: {meta: {classification: restricted}}
         data_type: varchar
       - name: ship_type
+        config: {meta: {classification: public}}
         data_type: bigint
         data_tests:
           - within_range:
               arguments: {min_value: 80, max_value: 89}
       - name: length_m
+        config: {meta: {classification: public}}
         data_type: bigint
       - name: beam_m
+        config: {meta: {classification: public}}
         data_type: bigint
       - name: draught_m
+        config: {meta: {classification: public}}
         description: Typed in by the crew; can lag behind loading.
         data_type: double
       - name: destination
+        config: {meta: {classification: restricted}}
         data_type: varchar

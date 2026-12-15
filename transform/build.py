@@ -29,6 +29,7 @@ DBT_DIR = REPO_DIR / "dbt"
 # process, which would stop the publish step from opening the same file.
 DBT_CLI = "from dbt.cli.main import cli; cli()"
 PARSE_ONLY_WAREHOUSE = "file:///parse-only"
+STDERR = 2
 
 
 class BuildFailedError(RuntimeError):
@@ -46,7 +47,7 @@ class Paths:
         return cls(target_dir=root, log_dir=root / "logs", duckdb_file=root / "lakehouse.duckdb")
 
 
-def dbt(command: list[str], warehouse: str, paths: Paths) -> int:
+def dbt(command: list[str], warehouse: str, paths: Paths, stdout: int | None = None) -> int:
     """Run one dbt command against ``warehouse`` and return its exit code."""
     env = {
         **os.environ,
@@ -68,7 +69,8 @@ def dbt(command: list[str], warehouse: str, paths: Paths) -> int:
         "--log-path",
         str(paths.log_dir),
     ]
-    completed = subprocess.run([sys.executable, "-c", DBT_CLI, *args], env=env, check=False)  # noqa: S603
+    python = [sys.executable, "-c", DBT_CLI]
+    completed = subprocess.run([*python, *args], env=env, stdout=stdout, check=False)  # noqa: S603
     return completed.returncode
 
 
@@ -87,7 +89,8 @@ def parse(paths: Paths) -> dict:
 
     The profile needs a warehouse path to render, but parsing never opens it.
     """
-    code = dbt(["parse", "--quiet"], PARSE_ONLY_WAREHOUSE, paths)
+    # To stderr: the MCP server parses while its stdout carries the protocol.
+    code = dbt(["parse", "--quiet"], PARSE_ONLY_WAREHOUSE, paths, stdout=STDERR)
     if code != 0:
         raise BuildFailedError(f"dbt parse exited with {code}")
     return read_manifest(paths.target_dir)

@@ -33,6 +33,7 @@ uv run python -m streaming.admin ; uv run python -m streaming.produce ; uv run p
 uv run python -m streaming.line_alert --dry-run                    # LINE alert: print, send nothing
 uv run python -m streaming.ais_bridge --dry-run --seconds 900      # AIS bridge: print, send nothing
 uv run python -m semantic.export ; npm --prefix dashboard run dev  # metrics of the last build, then the dashboard
+uv run python -m mcp_server [--local-build]                        # MCP server over stdio
 ```
 
 Terraform (`infra/terraform`), run by the user, never applied by Claude:
@@ -55,6 +56,7 @@ terraform init ; terraform validate ; terraform plan
 - Keep tests offline: use recorded fixtures in `tests/fixtures/`, never live APIs.
 - Make loads idempotent: running a pipeline twice must not duplicate rows in bronze.
 - Add or update tests with every change; `uv run pytest` and pre-commit must pass before a commit.
+- Classify every new silver and gold column (`public`, `internal`, `restricted`); serve a model to AI assistants (`meta.mcp: true`) only on purpose (ADR-012).
 - Treat the Bangchak API as unofficial and fragile: validate its schema with a contract test and fail loudly on change.
 
 ### Style
@@ -79,6 +81,7 @@ terraform init ; terraform validate ; terraform plan
 | `streaming/` | Kafka producers, AIS bridge, consumer, Avro schemas |
 | `semantic/` | Runs MetricFlow's saved queries, writes files for the dashboard |
 | `dashboard/` | Observable Framework site |
+| `mcp_server/` | Read-only MCP server on gold |
 | `infra/terraform/` | GCS bucket, service account |
 | `docs/adr/` | Architecture decision records |
 | `scripts/` | One-off utilities |
@@ -115,5 +118,6 @@ terraform init ; terraform validate ; terraform plan
 - **Week 7 AIS (merged in PR #7, 2026-12-15):** ADR-009. `streaming/ais.py` (decode, tanker and terminal filter) and `streaming/ais_bridge.py` (TCP to `ais.messages`), bronze/silver `ais_tanker_position`, gold `dim_vessel` and `zone_event`, seed `oil_terminals` shared by the bridge and dbt. `infra/terraform/ais_bridge/` prepares the e2-micro VM, off by default; validated, not planned or applied, and its startup script has not run on Debian. The feed 153.44.253.27:5631 was unreachable worldwide on 2026-12-15, so no live data has been seen. The empty `bronze/ais_tanker_position` was created on GCS on 2026-12-15 (`python -m streaming.consume --create-ais-table`), so `daily` can build the models.
 - **Consumer fix (2026-12-15):** a batch holding the same `event_id` twice made the Iceberg upsert fail before the commit, blocking the topic for good; the consumer now keeps the last copy.
 - **Aiven credentials (2026-12-15):** `avnadmin` reset after the log leak. A reset also replaces the client certificate: update `.env`, `.kafka/service.cert`, `.kafka/service.key` and the secrets `SCHEMA_REGISTRY_PASSWORD`, `KAFKA_SSL_CERT`, `KAFKA_SSL_KEY` together. `stream` run 49487745328 succeeded with the new ones.
-- **Week 8 (2026-12-15, branch `week8-semantic-dashboard`):** ADR-011. Metrics in `dbt/models/semantic` (6 semantic models, 11 metrics, 3 saved queries), `dim_date` as time spine, `semantic/export.py`, static site in `dashboard/`, CI job `dashboard` on fixtures. Evidence was dropped: its current version needs a cloud warehouse and the old one is deprecated. The export and site are not in the daily job, and hosting is undecided.
-- **Next:** decide where to host the dashboard, then build it daily; confirm that cron-job.org's timed runs appear; retry the AIS feed, then decide on the VM (its IPv4 address may cost about USD 3.65 a month); the user creates a LINE channel and sets its token and `LINE_ALERT_ENABLED`; watch for the first `pump.price_changed` event.
+- **Week 8 (merged in PR #9, 2026-12-15):** ADR-011. Metrics in `dbt/models/semantic` (6 semantic models, 11 metrics, 3 saved queries), `dim_date` as time spine, `semantic/export.py`, static site in `dashboard/`, CI job `dashboard` on fixtures. Evidence was dropped: its current version needs a cloud warehouse and the old one is deprecated. The export and site are not in the daily job, and hosting is undecided.
+- **Week 9 (2026-12-15, branch `week9-mcp`):** ADR-012. `mcp_server/`: 4 tools over stdio (`list_metrics`, `query_metrics`, `list_tables`, `run_sql`) on an in-memory copy of 7 tables, public columns only; policy in dbt YAML meta; audit log in `logs/mcp_audit.jsonl`. Tried with a real MCP client on the last local build. Reading from GCS needs `gold/dim_date`, which the first `daily` run after PR #9 publishes; the other six tables were read from GCS.
+- **Next:** check the server against GCS after that run; decide where to host the dashboard, then build it daily; confirm that cron-job.org's timed runs appear; retry the AIS feed, then decide on the VM (its IPv4 address may cost about USD 3.65 a month); the user creates a LINE channel and sets its token and `LINE_ALERT_ENABLED`; watch for the first `pump.price_changed` event.
