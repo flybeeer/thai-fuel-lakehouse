@@ -13,3 +13,4 @@ Each ADR is half a page: context, decision, consequences. Status is one of Propo
 | [007](007-kafka-aiven-micro-batch.md) | Kafka on the Aiven free tier, Avro in Karapace, micro-batch consumer into bronze | Accepted |
 | [008](008-line-alert-consumer-group.md) | LINE alert as its own consumer group, deduplicated by LINE's retry key | Accepted |
 | [009](009-ais-bridge-vm.md) | AIS bridge on a small VM, filtered to tankers near terminals | Accepted |
+| [010](010-cron-job-org-trigger.md) | cron-job.org starts the workflows instead of GitHub's cron | Accepted |

@@ -35,7 +35,8 @@ Compute stays on GitHub Actions (ADR-002), so nothing can run all the time.
 - **Bad data does not stop the stream.** Undecodable messages and business-rule failures
   (non-positive prices) go to the DLQ with their original bytes. Broker errors stop the batch
   before the commit.
-- **Schedule:** `.github/workflows/stream.yml` every four hours. That keeps the service from
+- **Schedule:** `.github/workflows/stream.yml` every four hours (started by cron-job.org since
+  ADR-010). That keeps the service from
   powering off, and stays well inside the free 2,000 Actions minutes while the repo is private.
   Bangchak is fetched only on the 19:00 and 23:00 Bangkok runs, when announcements come out,
   to keep calls to its unofficial API rare.

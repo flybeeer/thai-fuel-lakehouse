@@ -2,11 +2,16 @@ name: stream
 
 # Producers send to Aiven Kafka, then the Dagster job `stream` consumes into bronze (ADR-007).
 # Every four hours keeps the free-tier service from powering off after 24 idle hours.
+#
+# cron-job.org starts it through the API (ADR-010); there is no GitHub cron. Bangkok times:
+# 03:00, 07:00, 11:00, 15:00 with announcements=false, 19:00 and 23:00 with announcements=true.
 on:
-  schedule:
-    - cron: "0 0,4,8,20 * * *" # 07:00, 11:00, 15:00, 03:00 Bangkok: market ticks only
-    - cron: "0 12,16 * * *" # 19:00, 23:00 Bangkok: also Bangchak's evening announcements
   workflow_dispatch:
+    inputs:
+      announcements:
+        description: Also fetch Bangchak's price announcements
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -53,7 +58,7 @@ jobs:
       - name: Produce market ticks
         run: uv run python -m streaming.produce ticks
       - name: Produce Bangchak price announcements
-        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 12,16 * * *'
+        if: inputs.announcements
         run: uv run python -m streaming.produce pump
         env:
           BANGCHAK_PRICE_URL: ${{ secrets.BANGCHAK_PRICE_URL }}
