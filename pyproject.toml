@@ -33,11 +33,16 @@ ais-bridge = [
 ]
 dev = [
     { include-group = "ais-bridge" },
+    { include-group = "semantic" },
     "dagster-webserver>=1.9",
     "pre-commit>=3.7",
     "pytest>=8.0",
     "ruff>=0.6",
     "sqlfluff>=3.0",
+]
+# Metrics for the dashboard (ADR-011); the daily job does not need it.
+semantic = [
+    "dbt-metricflow>=0.16",
 ]
 
 [tool.ruff]

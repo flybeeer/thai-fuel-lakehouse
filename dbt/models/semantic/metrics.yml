@@ -1,0 +1,100 @@
+version: 2
+
+metrics:
+  - name: retail_price_thb_per_litre
+    label: Retail price (THB/litre)
+    description: >
+      EPPO's average Bangkok retail price of products sold by the litre. Group by product: an
+      average over all products shifts whenever a product enters or leaves the market.
+    type: simple
+    type_params:
+      measure: retail_price_avg
+    filter: "{{ Dimension('retail_price__unit') }} = 'THB/litre'"
+
+  - name: retail_crude_cost_thb_per_litre
+    label: Crude cost (THB/litre)
+    description: >
+      Brent converted to baht per litre for the months and products in the query. Null before
+      August 2007. Crude oil itself, not the refined product.
+    type: simple
+    type_params:
+      measure: retail_crude_cost_avg
+    filter: "{{ Dimension('retail_price__unit') }} = 'THB/litre'"
+
+  - name: retail_margin_over_crude_thb_per_litre
+    label: Retail price minus crude (THB/litre)
+    description: >
+      Retail price minus Brent in baht per litre. It covers taxes, the oil fund, refining and
+      retail margins together, so it is not anyone's profit.
+    type: simple
+    type_params:
+      measure: retail_margin_over_crude_avg
+    filter: "{{ Dimension('retail_price__unit') }} = 'THB/litre'"
+
+  - name: crude_share_of_retail_price
+    label: Crude share of the retail price
+    description: >
+      Brent in baht per litre divided by the retail price, over months that have both.
+    type: ratio
+    type_params:
+      numerator: retail_crude_cost_thb_per_litre
+      denominator:
+        name: retail_price_with_brent_thb_per_litre
+
+  - name: retail_price_with_brent_thb_per_litre
+    label: Retail price in months with a Brent price (THB/litre)
+    description: Denominator of crude_share_of_retail_price; use retail_price_thb_per_litre.
+    type: simple
+    type_params:
+      measure: retail_price_with_brent_avg
+    filter: "{{ Dimension('retail_price__unit') }} = 'THB/litre'"
+
+  - name: retail_price_yoy_change
+    label: Retail price change on the year
+    description: Retail price against the same month a year earlier, as a fraction (0.1 = +10%).
+    type: derived
+    type_params:
+      expr: price / price_year_ago - 1
+      metrics:
+        - name: retail_price_thb_per_litre
+          alias: price
+        - name: retail_price_thb_per_litre
+          alias: price_year_ago
+          offset_window: 1 year
+
+  - name: pump_price_thb_per_litre
+    label: Bangchak pump price (THB/litre)
+    description: Average Bangchak pump price over the days and products in the query.
+    type: simple
+    type_params:
+      measure: pump_price_avg
+
+  - name: pump_margin_over_crude_thb_per_litre
+    label: Pump price minus crude (THB/litre)
+    description: >
+      Bangchak pump price minus the latest Brent close in baht per litre. Taxes, the oil fund,
+      refining and retail margins together.
+    type: simple
+    type_params:
+      measure: pump_margin_over_crude_avg
+
+  - name: brent_usd_per_bbl
+    label: Brent (USD/barrel)
+    description: Average Brent front-month close over trading days.
+    type: simple
+    type_params:
+      measure: brent_close_avg
+
+  - name: usd_thb_rate
+    label: USD/THB
+    description: Average Bank of Thailand reference rate over business days.
+    type: simple
+    type_params:
+      measure: usd_thb_avg
+
+  - name: tanker_arrivals
+    label: Tanker arrivals
+    description: Tankers seen entering a terminal zone. Empty until the AIS bridge runs (ADR-009).
+    type: simple
+    type_params:
+      measure: tanker_arrivals_count

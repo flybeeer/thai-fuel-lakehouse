@@ -1,0 +1,33 @@
+version: 2
+
+# `python -m semantic.export` writes each of these to a file for the dashboard (ADR-011).
+saved_queries:
+  - name: retail_monthly
+    description: Every EPPO product sold by the litre, per month since 2003.
+    query_params:
+      metrics:
+        - retail_price_thb_per_litre
+        - retail_crude_cost_thb_per_litre
+        - retail_margin_over_crude_thb_per_litre
+        - crude_share_of_retail_price
+        - retail_price_yoy_change
+      group_by:
+        - "TimeDimension('metric_time', 'month')"
+        - "Entity('product')"
+        - "Dimension('product__fuel_group')"
+
+  - name: market_monthly
+    description: Brent and USD/THB per month.
+    query_params:
+      metrics: [brent_usd_per_bbl, usd_thb_rate]
+      group_by:
+        - "TimeDimension('metric_time', 'month')"
+
+  - name: pump_daily
+    description: Bangchak's pump prices per day and product.
+    query_params:
+      metrics: [pump_price_thb_per_litre, pump_margin_over_crude_thb_per_litre]
+      group_by:
+        - "TimeDimension('metric_time', 'day')"
+        - "Dimension('pump_price__bangchak_product_name')"
+        - "Dimension('product__fuel_group')"

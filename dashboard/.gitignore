@@ -1,0 +1,5 @@
+node_modules/
+dist/
+src/.observablehq/
+# Written by `python -m semantic.export`
+src/data/

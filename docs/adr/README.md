@@ -14,3 +14,4 @@ Each ADR is half a page: context, decision, consequences. Status is one of Propo
 | [008](008-line-alert-consumer-group.md) | LINE alert as its own consumer group, deduplicated by LINE's retry key | Accepted |
 | [009](009-ais-bridge-vm.md) | AIS bridge on a small VM, filtered to tankers near terminals | Accepted |
 | [010](010-cron-job-org-trigger.md) | cron-job.org starts the workflows instead of GitHub's cron | Accepted |
+| [011](011-semantic-layer-and-dashboard.md) | MetricFlow for metrics, Observable Framework for the dashboard | Accepted |
