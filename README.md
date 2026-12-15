@@ -1,51 +1,131 @@
 # thai-fuel-lakehouse
 
-End-to-end open lakehouse for Thai fuel prices: dlt, Kafka, Iceberg on GCS, dbt + DuckDB, Dagster, and a governed MCP server.
+How much of what Thais pay at the pump is crude oil? This project answers that from public
+sources, on an open lakehouse built for free tiers: dlt, Kafka, Apache Iceberg on Google Cloud
+Storage, dbt with DuckDB, Dagster, a metrics layer, a dashboard, and an MCP server that lets AI
+assistants query only the data marked for them.
 
-> Status: **week 9 of 10**. Pipelines, models, metrics, the dashboard and the MCP server run; polish comes next.
+In November 2026, a litre of Gasohol 95 cost 39.18 baht in Bangkok on average. Crude oil was 51%
+of that.
 
-## What it does
+![Dashboard: retail price of Gasohol 95 against crude cost since 2007](docs/images/dashboard.png)
 
-- **Batch:** daily pump prices (Bangchak), USD/THB (Bank of Thailand), Brent, and historical price structure (EPPO) land in a bronze layer via dlt.
-- **Stream:** 5-minute market ticks, pump price-change events, and AIS tanker positions (Kystverket, Norway) flow through Kafka into the same lakehouse.
-- **Transform:** dbt + DuckDB build silver and gold (medallion, SCD2 snapshots, model contracts) on Apache Iceberg in GCS.
-- **Serve:** MetricFlow metrics, an Observable Framework dashboard, a LINE alert that subscribes to price-change events, and a read-only MCP server with an allowlist and audit log so AI assistants query governed data.
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph sources [Sources]
+    bangchak[Bangchak pump prices]
+    bot[Bank of Thailand USD/THB]
+    yahoo[Yahoo Finance: Brent, USD/THB]
+    eppo[EPPO monthly prices since 2003]
+    ais[AIS ship positions, Norway]
+  end
+
+  subgraph kafka [Kafka on Aiven]
+    topics[market.ticks<br/>pump.price_changed<br/>ais.messages]
+    dlq[dead-letter topic]
+  end
+
+  subgraph lake [Iceberg on Cloud Storage]
+    bronze[(bronze)]
+    silver[(silver)]
+    gold[(gold)]
+  end
+
+  bangchak & bot & yahoo & eppo -->|dlt| bronze
+  bangchak & yahoo -->|producers| topics
+  ais -.->|bridge, not deployed| topics
+  topics -->|micro-batch consumer| bronze
+  topics -->|bad messages| dlq
+  topics -.->|alert, not switched on| line[LINE]
+
+  bronze --> dbt[dbt on DuckDB<br/>build and test]
+  dbt -->|only if every test passes| silver & gold
+  dbt --> metrics[Metrics<br/>MetricFlow]
+  metrics --> dashboard[Dashboard<br/>Observable Framework]
+  gold & silver --> mcp[MCP server<br/>allowlist and audit log]
+  metrics -->|definitions| mcp
+  mcp --> assistant[AI assistant]
+```
+
+Dagster defines the assets and their lineage. GitHub Actions runs the jobs with short-lived
+Google credentials, and cron-job.org starts them: batch once a day, Kafka every four hours.
+
+## Design decisions
+
+Each has a short record in [`docs/adr/`](docs/adr/). The ones worth reading first:
+
+| Decision | Why |
+| --- | --- |
+| [Iceberg without a catalog service](docs/adr/004-iceberg-catalog-less.md) | With one writer per table, there is nothing for a catalog to coordinate, pay for or keep running |
+| [Write, audit, publish](docs/adr/006-dbt-write-audit-publish.md) | dbt builds in a throwaway file; published tables change only after every test passes |
+| [Micro-batches from Kafka](docs/adr/007-kafka-aiven-micro-batch.md) | Nothing runs all day; deterministic event ids make replays harmless |
+| [One place for metrics](docs/adr/011-semantic-layer-and-dashboard.md) | The dashboard and the MCP server share one definition of each metric |
+| [An MCP server that only holds what it may show](docs/adr/012-mcp-server-governance.md) | Hidden columns are never loaded, so no query can reach them |
+
+## Cost
+
+Measured or estimated on 2026-12-15. The project is built to stay inside free allowances; no
+monthly bill has been seen yet.
+
+| Service | Use | Free allowance |
+| --- | --- | --- |
+| Cloud Storage, us-central1 | 6 MB after three days; about 3,200 object writes a month, plus listings | 5 GB; 5,000 Class A operations a month |
+| GitHub Actions | about 300 minutes a month for the scheduled jobs, plus CI | USD 12 a month, about 2,000 minutes; free for public repositories |
+| Kafka and Schema Registry, Aiven | 4 topics | 5 topics, 250 KiB/s; powers off when idle |
+| cron-job.org | 7 calls a day | free |
+| Dashboard and MCP server | run locally | nothing to pay |
+| Optional: VM for the AIS bridge | off | VM and disk free; its IPv4 address about USD 3.65 a month |
+
+Class A operations are the closest limit, because writes and listings both count. A budget alert of
+about USD 5 is set on the project.
+
+## Try it without any account
+
+Requires [uv](https://docs.astral.sh/uv/) and, for the dashboard, Node 20 or later. Everything
+below uses recorded data in `tests/fixtures`.
+
+```bash
+uv sync
+uv run pytest                                      # about five minutes
+uv run python -m scripts.sample_dashboard_data     # fixtures -> dbt -> metrics
+npm --prefix dashboard ci
+npm --prefix dashboard run dev                     # http://127.0.0.1:3000
+```
+
+To run it on your own accounts, copy `.env.example` to `.env` and follow the READMEs of
+[`infra/terraform`](infra/terraform/README.md), [`streaming`](streaming/README.md) and
+[`orchestration`](orchestration/README.md).
 
 ## Repository layout
 
-| Path | Contents | Week |
-| --- | --- | --- |
-| `ingestion/` | dlt sources and pipelines (batch) | 2 |
-| `dbt/` | dbt project: silver, gold, snapshots, tests | 3–4 |
-| `orchestration/` | Dagster assets, schedules, sensors | 5 |
-| `streaming/` | Kafka producers, AIS bridge, micro-batch consumer | 6–7 |
-| `semantic/` | Exports the metrics defined in `dbt/models/semantic` | 8 |
-| `dashboard/` | Static dashboard on the exported metrics | 8 |
-| `mcp_server/` | Read-only MCP server: allowlist, classification, audit log | 9 |
-| `infra/terraform/` | GCS bucket and service account | 1 |
-| `docs/adr/` | Architecture decision records | 1+ |
-| `scripts/` | One-off utilities (source spike) | 1 |
-| `tests/` | Unit tests and recorded fixtures | 1+ |
+| Path | Contents |
+| --- | --- |
+| [`ingestion/`](ingestion/) | dlt sources with schema contracts |
+| [`streaming/`](streaming/README.md) | Kafka producers, consumer, LINE alert, AIS bridge |
+| [`dbt/`](dbt/README.md) | Silver and gold models, tests, metric definitions |
+| [`transform/`](transform/) | Runs dbt, then publishes to Iceberg |
+| [`orchestration/`](orchestration/README.md) | Dagster assets, jobs and checks |
+| [`semantic/`](semantic/) | Compiles and exports the metrics |
+| [`dashboard/`](dashboard/README.md) | Static dashboard |
+| [`mcp_server/`](mcp_server/README.md) | Read-only MCP server |
+| [`infra/terraform/`](infra/terraform/README.md) | Bucket, service account, workload identity, optional VM |
+| [`docs/`](docs/) | Decision records, blog draft, demo script |
 
-## Quickstart
+## Limits
 
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.11+.
+- Bangchak's API is unofficial and keeps no history. Its prices start on 2026-12-13, and a day
+  without a run is lost.
+- "Price minus crude" mixes taxes, the oil fund, refining and retail margins. It is nobody's profit.
+- The AIS feed was unreachable when the bridge was built. Decoding is tested on recorded lines, and
+  the tanker tables are empty.
+- The LINE alert has only run without sending.
+- EPPO's workbook is downloaded by hand each month, because the site blocks scripts.
 
-```bash
-uv sync                      # create .venv with dev tools
-uv run pre-commit install    # ruff, sqlfluff, secret checks on every commit
-cp .env.example .env         # fill in local values; .env is git-ignored
-uv run pytest
-```
+## Data sources
 
-Infrastructure: see [`infra/terraform/README.md`](infra/terraform/README.md).
-
-## Cost guardrails
-
-- GCP resources live in `us-central1`, where Cloud Storage and e2-micro fall under the Always Free tier.
-- A monthly budget alert (about USD 5) is set on the GCP project.
-- Kafka uses the Aiven free tier (created in week 6).
-
-## Decisions
-
-See [`docs/adr/`](docs/adr/).
+EPPO (Energy Policy and Planning Office, Thailand), Bangchak, Bank of Thailand, Yahoo Finance
+(`BZ=F`, `THB=X`). The AIS bridge is written for data under the Norwegian licence for Open
+Government data (NLOD) distributed by Kystverket. The data belongs to its sources; check their
+terms before reusing it.
