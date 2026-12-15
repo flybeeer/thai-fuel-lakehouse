@@ -33,7 +33,7 @@ daily = define_asset_job(
 )
 
 # Bangchak posts the day's prices before 05:00; BOT's rate for the previous business day and
-# Brent's previous close are out by then too. GitHub Actions runs the same job on its own cron.
+# Brent's previous close are out by then too. cron-job.org starts the same job in CI (ADR-010).
 daily_schedule = ScheduleDefinition(
     job=daily, cron_schedule="0 7 * * *", execution_timezone="Asia/Bangkok"
 )
@@ -47,7 +47,7 @@ stream = define_asset_job(
 
 # Every four hours keeps the free-tier service from idling off (24 h) and catches Bangchak's
 # evening announcements before they take effect at 05:00.
-# GitHub Actions (stream.yml) is the scheduler in practice; this one serves `dagster dev`.
+# cron-job.org starts stream.yml in practice (ADR-010); this one serves `dagster dev`.
 stream_schedule = ScheduleDefinition(
     job=stream, cron_schedule="0 3,7,11,15,19,23 * * *", execution_timezone="Asia/Bangkok"
 )

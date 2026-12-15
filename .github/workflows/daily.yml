@@ -3,9 +3,9 @@ name: daily
 # Runs the Dagster job `daily` (ADR-002): load Brent, BOT and Bangchak into bronze, rebuild and
 # publish silver and gold (ADR-006), then check source freshness. A failed step fails the run,
 # and GitHub emails the repository owner.
+#
+# cron-job.org starts it at 07:00 Asia/Bangkok through the API (ADR-010); there is no GitHub cron.
 on:
-  schedule:
-    - cron: "0 0 * * *" # 07:00 Asia/Bangkok
   workflow_dispatch:
 
 permissions:

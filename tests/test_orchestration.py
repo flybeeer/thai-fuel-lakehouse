@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+import yaml
 from dagster import AssetCheckSeverity, AssetKey, AssetSpec, materialize
 
 from ingestion import bangchak, bot_fx, brent, eppo
@@ -184,3 +185,23 @@ def test_kafka_asset_reports_rows_per_table(tmp_path, monkeypatch):
         "bronze/ais_tanker_position": 0,
     }
     assert consumer.commits == 1
+
+
+@pytest.mark.parametrize("name", ["daily", "stream"])
+def test_workflows_are_started_only_through_the_api(name):
+    # cron-job.org dispatches them (ADR-010); a GitHub cron next to it would start runs twice.
+    path = Path(__file__).parents[1] / ".github" / "workflows" / f"{name}.yml"
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+
+    # YAML 1.1 reads the key `on` as the boolean True.
+    assert list(workflow[True]) == ["workflow_dispatch"]
+
+
+def test_stream_fetches_bangchak_only_when_asked():
+    path = Path(__file__).parents[1] / ".github" / "workflows" / "stream.yml"
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    announcements = workflow[True]["workflow_dispatch"]["inputs"]["announcements"]
+    steps = {step.get("name"): step for step in workflow["jobs"]["stream"]["steps"]}
+
+    assert announcements["type"] == "boolean"
+    assert steps["Produce Bangchak price announcements"]["if"] == "inputs.announcements"
