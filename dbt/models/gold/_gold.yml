@@ -2,40 +2,51 @@ version: 2
 
 models:
   - name: dim_date
+    config: {meta: {mcp: true}}
     description: Calendar days from 2003-01-01 to today; MetricFlow's time spine.
     time_spine:
       standard_granularity_column: date_day
     columns:
       - name: date_day
+        config: {meta: {classification: public}}
         data_type: date
         granularity: day
         constraints: [{type: not_null}]
         data_tests: [unique]
       - name: month_start
+        config: {meta: {classification: public}}
         data_type: date
       - name: calendar_year
+        config: {meta: {classification: public}}
         data_type: integer
 
   - name: dim_product
+    config: {meta: {mcp: true}}
     description: Fuel products across EPPO and Bangchak, keyed by product_code.
     columns:
       - name: product_code
+        config: {meta: {classification: public}}
         data_type: varchar
         constraints: [{type: not_null}]
         data_tests: [unique]
       - name: fuel_group
+        config: {meta: {classification: public}}
         data_type: varchar
       - name: unit
+        config: {meta: {classification: public}}
         description: THB/litre or THB/kg (household and industrial LPG).
         data_type: varchar
       - name: in_eppo
+        config: {meta: {classification: public}}
         description: EPPO reports a monthly Bangkok retail price for it.
         data_type: boolean
       - name: in_bangchak
+        config: {meta: {classification: public}}
         description: Bangchak sells it under at least one mapped product name.
         data_type: boolean
 
   - name: fct_pump_price_daily
+    config: {meta: {mcp: true}}
     description: >
       Bangchak pump price per day and product, with the USD/THB rate and Brent close as of the
       same day, Brent converted to baht per litre, and the gap between pump price and Brent.
@@ -45,9 +56,11 @@ models:
             columns: [price_date, bangchak_product_name]
     columns:
       - name: price_date
+        config: {meta: {classification: public}}
         data_type: date
         constraints: [{type: not_null}]
       - name: product_code
+        config: {meta: {classification: public}}
         description: Null when Bangchak uses a name that seeds/bangchak_products.csv lacks.
         data_type: varchar
         data_tests:
@@ -59,30 +72,39 @@ models:
                 to: ref('dim_product')
                 field: product_code
       - name: bangchak_product_name
+        config: {meta: {classification: public}}
         data_type: varchar
         constraints: [{type: not_null}]
       - name: pump_price_thb_per_litre
+        config: {meta: {classification: public}}
         data_type: double
         constraints: [{type: not_null}]
       - name: fx_rate_date
+        config: {meta: {classification: public}}
         description: Business day whose BOT rate is used (the latest on or before price_date).
         data_type: date
       - name: thb_per_usd
+        config: {meta: {classification: public}}
         data_type: double
       - name: brent_trade_date
+        config: {meta: {classification: public}}
         description: Trading day whose Brent close is used (the latest on or before price_date).
         data_type: date
       - name: brent_usd_per_bbl
+        config: {meta: {classification: public}}
         data_type: double
       - name: brent_thb_per_litre
+        config: {meta: {classification: public}}
         data_type: double
       - name: pump_minus_brent_thb_per_litre
+        config: {meta: {classification: public}}
         description: >
           Pump price minus crude cost per litre. It covers taxes, the oil fund, refining and
           retail margins together, not any one of them.
         data_type: double
 
   - name: fct_retail_price_monthly
+    config: {meta: {mcp: true}}
     description: >
       EPPO Bangkok retail price per month and product since 2003, with the month's average
       USD/THB rate and Brent price in USD per barrel and THB per litre.
@@ -92,9 +114,11 @@ models:
             columns: [price_month, product_code]
     columns:
       - name: price_month
+        config: {meta: {classification: public}}
         data_type: date
         constraints: [{type: not_null}]
       - name: product_code
+        config: {meta: {classification: public}}
         data_type: varchar
         constraints: [{type: not_null}]
         data_tests:
@@ -103,31 +127,42 @@ models:
                 to: ref('dim_product')
                 field: product_code
       - name: fuel_group
+        config: {meta: {classification: public}}
         data_type: varchar
       - name: unit
+        config: {meta: {classification: public}}
         data_type: varchar
       - name: retail_min_thb
+        config: {meta: {classification: public}}
         data_type: double
       - name: retail_wavg_thb
+        config: {meta: {classification: public}}
         data_type: double
       - name: retail_max_thb
+        config: {meta: {classification: public}}
         data_type: double
       - name: thb_per_usd_avg
+        config: {meta: {classification: public}}
         data_type: double
       - name: fx_days
+        config: {meta: {classification: public}}
         description: Business days with a BOT rate in the month.
         data_type: bigint
       - name: brent_usd_per_bbl_avg
+        config: {meta: {classification: public}}
         description: Null before August 2007, where Yahoo's BZ=F history starts.
         data_type: double
       - name: brent_thb_per_litre_avg
+        config: {meta: {classification: public}}
         data_type: double
         data_tests:
           - within_range:
               arguments: {min_value: 1, max_value: 60}
       - name: brent_days
+        config: {meta: {classification: public}}
         data_type: bigint
       - name: retail_minus_brent_thb_per_litre
+        config: {meta: {classification: public}}
         description: Retail price minus crude cost per litre; null for products sold by the kg.
         data_type: double
 
@@ -135,29 +170,39 @@ models:
     description: Tankers seen near a Norwegian terminal, keyed by MMSI, with their latest particulars.
     columns:
       - name: mmsi
+        config: {meta: {classification: restricted}}
         data_type: bigint
         constraints: [{type: not_null}]
         data_tests: [unique]
       - name: imo
+        config: {meta: {classification: restricted}}
         description: Hull number; unlike the MMSI it survives a change of flag.
         data_type: bigint
       - name: ship_name
+        config: {meta: {classification: restricted}}
         data_type: varchar
       - name: call_sign
+        config: {meta: {classification: restricted}}
         data_type: varchar
       - name: ship_type
+        config: {meta: {classification: public}}
         description: "AIS ship type, 80-89 for tankers."
         data_type: bigint
       - name: length_m
+        config: {meta: {classification: public}}
         data_type: bigint
       - name: beam_m
+        config: {meta: {classification: public}}
         data_type: bigint
       - name: first_seen_at
+        config: {meta: {classification: public}}
         data_type: timestamp with time zone
       - name: last_seen_at
+        config: {meta: {classification: public}}
         data_type: timestamp with time zone
 
   - name: zone_event
+    config: {meta: {mcp: true}}
     description: >
       Tankers entering and leaving terminal zones. Comparing draught_m on enter and exit hints
       at loading or discharging, as far as the crew keeps it up to date.
@@ -167,6 +212,7 @@ models:
             columns: [mmsi, terminal_code, event_at]
     columns:
       - name: mmsi
+        config: {meta: {classification: restricted}}
         data_type: bigint
         constraints: [{type: not_null}]
         data_tests:
@@ -175,10 +221,12 @@ models:
                 to: ref('dim_vessel')
                 field: mmsi
       - name: terminal_code
+        config: {meta: {classification: public}}
         description: Terminal in seeds/oil_terminals.csv.
         data_type: varchar
         constraints: [{type: not_null}]
       - name: event_type
+        config: {meta: {classification: public}}
         description: enter or exit.
         data_type: varchar
         constraints: [{type: not_null}]
@@ -187,15 +235,20 @@ models:
               arguments:
                 values: [enter, exit]
       - name: event_at
+        config: {meta: {classification: public}}
         description: First position seen on the new side of the edge.
         data_type: timestamp with time zone
         constraints: [{type: not_null}]
       - name: minutes_since_previous_position
+        config: {meta: {classification: public}}
         description: How late event_at can be; null if the ship was first seen inside.
         data_type: double
       - name: distance_km
+        config: {meta: {classification: public}}
         data_type: double
       - name: draught_m
+        config: {meta: {classification: public}}
         data_type: double
       - name: destination
+        config: {meta: {classification: restricted}}
         data_type: varchar

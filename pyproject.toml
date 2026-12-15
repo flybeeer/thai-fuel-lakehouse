@@ -33,12 +33,18 @@ ais-bridge = [
 ]
 dev = [
     { include-group = "ais-bridge" },
+    { include-group = "mcp" },
     { include-group = "semantic" },
     "dagster-webserver>=1.9",
     "pre-commit>=3.7",
     "pytest>=8.0",
     "ruff>=0.6",
     "sqlfluff>=3.0",
+]
+# Read-only MCP server (ADR-012); it answers with the semantic layer's metrics.
+mcp = [
+    { include-group = "semantic" },
+    "mcp>=2.3",
 ]
 # Metrics for the dashboard (ADR-011); the daily job does not need it.
 semantic = [

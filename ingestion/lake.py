@@ -15,6 +15,7 @@ BRONZE_DATASET = "bronze"
 LOCAL_PREFIX = "file://"
 GCS_PREFIX = "gs://"
 GCS_SCOPE = "https://www.googleapis.com/auth/devstorage.read_write"
+GCS_READ_SCOPE = "https://www.googleapis.com/auth/devstorage.read_only"
 
 
 def warehouse_url() -> str:
@@ -55,7 +56,7 @@ def duckdb_path(url: str) -> str:
     return path
 
 
-def adc_access_token() -> str:
+def adc_access_token(scope: str = GCS_SCOPE) -> str:
     """Short-lived OAuth token from Application Default Credentials.
 
     Locally that is the impersonated pipeline service account, in CI workload identity, so no
@@ -65,7 +66,7 @@ def adc_access_token() -> str:
     import google.auth
     import google.auth.transport.requests
 
-    credentials, _ = google.auth.default(scopes=[GCS_SCOPE])
+    credentials, _ = google.auth.default(scopes=[scope])
     credentials.refresh(google.auth.transport.requests.Request())
     return credentials.token
 

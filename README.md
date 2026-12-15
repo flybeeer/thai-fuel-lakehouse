@@ -2,7 +2,7 @@
 
 End-to-end open lakehouse for Thai fuel prices: dlt, Kafka, Iceberg on GCS, dbt + DuckDB, Dagster, and a governed MCP server.
 
-> Status: **week 8 of 10**. Pipelines, models, metrics and the dashboard run; the MCP server comes next.
+> Status: **week 9 of 10**. Pipelines, models, metrics, the dashboard and the MCP server run; polish comes next.
 
 ## What it does
 
@@ -21,6 +21,7 @@ End-to-end open lakehouse for Thai fuel prices: dlt, Kafka, Iceberg on GCS, dbt 
 | `streaming/` | Kafka producers, AIS bridge, micro-batch consumer | 6–7 |
 | `semantic/` | Exports the metrics defined in `dbt/models/semantic` | 8 |
 | `dashboard/` | Static dashboard on the exported metrics | 8 |
+| `mcp_server/` | Read-only MCP server: allowlist, classification, audit log | 9 |
 | `infra/terraform/` | GCS bucket and service account | 1 |
 | `docs/adr/` | Architecture decision records | 1+ |
 | `scripts/` | One-off utilities (source spike) | 1 |
