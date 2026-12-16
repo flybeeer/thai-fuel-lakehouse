@@ -41,7 +41,7 @@ transmitter can write there, so it could carry instructions to an assistant.
 
 - Data is as old as the server process. Each answer carries `data_loaded_at`; restarting the
   client's server reloads it.
-- Loading takes about 20 seconds (dbt parse, then GCS from Bangkok). It starts with the server, so
+- Loading takes 20 to 40 seconds (dbt parse, then GCS from Bangkok). It starts with the server, so
   only a question asked right away has to wait; later ones are quick.
 - Copying works because gold is thousands of rows. A table of many millions needs another design,
   such as views with a separate reader account.
