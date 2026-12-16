@@ -70,8 +70,8 @@ For GitHub Actions (`.github/workflows/stream.yml`):
 
 | Kind | Name | Value |
 | --- | --- | --- |
-| Variable | `KAFKA_BOOTSTRAP_SERVERS` | service URI `host:port` |
-| Variable | `SCHEMA_REGISTRY_URL` | Karapace URL `https://host:port` |
+| Secret | `KAFKA_BOOTSTRAP_SERVERS` | service URI `host:port`; secret so that logs mask it |
+| Secret | `SCHEMA_REGISTRY_URL` | Karapace URL `https://host:port`, no trailing slash; likewise |
 | Variable | `SCHEMA_REGISTRY_USER` | usually `avnadmin` |
 | Secret | `SCHEMA_REGISTRY_PASSWORD` | the service password |
 | Secret | `KAFKA_SSL_CA`, `KAFKA_SSL_CERT`, `KAFKA_SSL_KEY` | contents of the three files |
