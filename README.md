@@ -129,3 +129,8 @@ EPPO (Energy Policy and Planning Office, Thailand), Bangchak, Bank of Thailand, 
 (`BZ=F`, `THB=X`). The AIS bridge is written for data under the Norwegian licence for Open
 Government data (NLOD) distributed by Kystverket. The data belongs to its sources; check their
 terms before reusing it.
+
+## License
+
+The code is under the [MIT License](LICENSE). It does not cover the data, including the recorded
+samples in `tests/fixtures`.
