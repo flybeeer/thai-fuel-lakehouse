@@ -29,13 +29,15 @@ sources:
           The source API is unofficial; ingestion/bangchak.py validates its schema.
       - name: eppo_retail_price_monthly
         description: >
-          EPPO Bangkok retail prices (P09.xls), monthly min / weighted average / max per
-          product, upserted on (price_month, product_code). See ADR-005.
+          EPPO Bangkok retail prices from its open data catalog, monthly min / weighted
+          average / max per product, upserted on (price_month, product_code). See ADR-016.
         config:
-          # P09.xls is downloaded by hand once a month.
+          # Loaded every day, so the load time says nothing; the newest month does. EPPO's file
+          # runs two to three months behind: September 2026 appeared on 2026-12-04.
+          loaded_at_field: cast(price_month as timestamp)
           freshness:
-            warn_after: {count: 45, period: day}
-            error_after: {count: 75, period: day}
+            warn_after: {count: 130, period: day}
+            error_after: {count: 180, period: day}
       - name: ais_tanker_position
         description: >
           Tanker positions near Norwegian terminals, from Kystverket's open AIS feed through

@@ -1,6 +1,6 @@
 # ADR-005: EPPO price history from a hand-downloaded workbook, monthly grain
 
-Status: Accepted.
+Status: Superseded by ADR-016.
 
 ## Context
 

@@ -34,7 +34,7 @@ def load_bronze(warehouse, pipelines, bot_payload=None, fetched_at=FETCHED_AT):
     brent.load(payload("brent.json"), warehouse, fetched_at, pipelines)
     bot_fx.load(bot_payload or payload("bot_fx.json"), warehouse, fetched_at, pipelines)
     bangchak.load(payload("bangchak_redacted.json"), warehouse, fetched_at, pipelines)
-    eppo.load(payload("eppo_p09_sample.json"), "P09.xls", warehouse, fetched_at, pipelines)
+    eppo.load(payload("eppo.json"), warehouse, fetched_at, pipelines)
     # No AIS message has arrived yet: the models must build on the empty table.
     create_ais_table(warehouse, pipelines)
 

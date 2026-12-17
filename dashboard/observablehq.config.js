@@ -12,5 +12,5 @@ export default {
   pager: false,
   toc: false,
   search: false,
-  footer: `Sources: EPPO, Bangchak, Bank of Thailand, U.S. Energy Information Administration (${published}).`
+  footer: `Sources: EPPO via data.go.th (DGA Open Government License), Bangchak, Bank of Thailand, U.S. Energy Information Administration (${published}).`
 };

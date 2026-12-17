@@ -1,67 +1,85 @@
 """EPPO monthly retail fuel prices in Bangkok (2003-present) into bronze.eppo_retail_price_monthly.
 
-Source: EPPO energy statistics, petroleum prices, "Retail Price of Petroleum Products in
-Bangkok" (P09.xls; the sheet itself is titled TABLE 9). eppo.go.th refuses scripted downloads
-(HTTP 403), so the workbook is downloaded in a browser and loaded from a local path; it is a
-one-off history backfill, daily prices come from Bangchak.
+Source: EPPO's open dataset "ราคาขายปลีกน้ำมันสำเร็จรูป" (dataset_11_58), listed on data.go.th
+under the DGA Open Government License and served from EPPO's own CKAN catalog (ADR-016). The
+catalog's API gives the current file's address; data.go.th itself refuses GitHub's runners. The
+file is replaced about once a month and runs two to three months behind.
 
-Layout: a title, three header rows, then per year a summary block and per month three rows,
-(MIN), (WT.AVG) and (MAX). Year summaries are skipped (they contain #DIV/0! cells and can be
-derived). One row per (month, product) is written; re-loading a newer workbook upserts.
+Layout: one row per month, product and statistic: Year, Month, Product, Price (MIN, WT.AVG or
+MAX), Value, UNIT. One row per (month, product) is written; every run upserts the whole history,
+so EPPO's corrections reach bronze too.
 
-    uv run python -m ingestion.eppo --file data/eppo/P09.xls
+    uv run python -m ingestion.eppo
 """
 
 from __future__ import annotations
 
 import argparse
-import re
-from collections.abc import Sequence
-from dataclasses import dataclass
+import csv
+import io
+from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
 import dlt
+import httpx
 
 from ingestion.contracts import SchemaChangedError
 from ingestion.lake import bronze_pipeline, warehouse_url
 
 SOURCE = "eppo"
 TABLE = "eppo_retail_price_monthly"
-TITLE = "RETAIL PRICE OF PETROLEUM PRODUCTS IN BANGKOK"
-HEADER_ROWS = (3, 4, 5)
-MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+CATALOG_API = "https://catalog.eppo.go.th/api/3/action/package_show"
+DATASET = "dataset_11_58"
+TIMEOUT = httpx.Timeout(60.0)
 
-# Column index -> (header as printed in rows 3-5, normalized; product code). The header is part
-# of the contract: if EPPO inserts or moves a column, the load stops instead of mislabelling.
-# Diesel naming changed on 2020-10-01 (sheet footnote **): "HSD" became "HSD (B7)" and the
-# former "HSD (B10)" became plain "HSD". Codes follow the blend, which is stable.
-# Column 20 has no header (values look like NGV, THB/kg) and is not loaded.
-PRODUCT_COLUMNS: dict[int, tuple[str, str]] = {
-    1: ("GASOLINE ULG 95.0", "gasoline_95"),
-    2: ("UGR 91.0", "gasoline_91"),
-    3: ("GASOHOL 95 (E10)", "gasohol_95_e10"),
-    4: ("(E20)", "gasohol_e20"),
-    5: ("(E85)", "gasohol_e85"),
-    6: ("GASOHOL 91.0", "gasohol_91_e10"),
-    7: ("2.KEROSENE", "kerosene"),
-    8: ("DIESEL HSD B7", "diesel_b7"),
-    9: ("HSD", "diesel_b10"),
-    10: ("HSD B20", "diesel_b20"),
-    11: ("HSD PREMIUM", "diesel_premium"),
-    12: ("B5", "diesel_b5"),
-    13: ("LSD", "diesel_lsd"),
-    14: ("4. FUEL OIL 600 (2%S)", "fuel_oil_600_2s"),
-    15: ("1500 (2%S)", "fuel_oil_1500_2s"),
-    16: ("LOW INCOME HOUSEHOLD", "lpg_low_income_household"),
-    17: ("LPG COOKING", "lpg_cooking"),
-    18: ("INDUSTRY", "lpg_industry"),
-    19: ("AUTOBILE", "lpg_auto"),
+HEADER = ["Year", "Month", "Product", "Price", "Value", "UNIT"]
+STATISTICS = {"MIN": "min_thb", "WT.AVG": "wavg_thb", "MAX": "max_thb"}
+MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+LITRE = "Baht/Litre"
+KILOGRAM = "Baht/Kilogram"
+
+# EPPO's product name -> (product code, unit). Names and units are part of the contract: a new or
+# renamed product stops the load instead of being dropped or mislabelled. Diesel naming changed on
+# 2020-10-01: "HSD" became "HSD B7" and the former "HSD B10" became plain "HSD"; EPPO's file
+# already carries the new names for the whole history, and codes follow the blend.
+PRODUCTS: dict[str, tuple[str, str]] = {
+    "ULG 95": ("gasoline_95", LITRE),
+    "UGR 91": ("gasoline_91", LITRE),
+    "E10": ("gasohol_95_e10", LITRE),
+    "E20": ("gasohol_e20", LITRE),
+    "E85": ("gasohol_e85", LITRE),
+    "GASOHOL 91": ("gasohol_91_e10", LITRE),
+    "KEROSENE": ("kerosene", LITRE),
+    "HSD B7": ("diesel_b7", LITRE),
+    "HSD": ("diesel_b10", LITRE),
+    "HSD B20": ("diesel_b20", LITRE),
+    "HSD PREMIUM": ("diesel_premium", LITRE),
+    "B5": ("diesel_b5", LITRE),
+    "LSD": ("diesel_lsd", LITRE),
+    "FUEL OIL 600 (2%S)": ("fuel_oil_600_2s", LITRE),
+    "FUEL OIL 1500 (2%S)": ("fuel_oil_1500_2s", LITRE),
+    "LPG LOW INCOME HOUSEHOLD (B/KG)": ("lpg_low_income_household", KILOGRAM),
+    "LPG COOKING (B/KG)": ("lpg_cooking", KILOGRAM),
+    "LPG INDUSTRY (B/KG)": ("lpg_industry", KILOGRAM),
+    "LPG AUTOMOBILE (B/KG)": ("lpg_auto", KILOGRAM),
 }
-
-YEAR_LABEL = re.compile(r"^(\d{4})\s*\(MIN\)?$")
-MONTH_LABEL = re.compile(r"^-([A-Z]{3})\s*\(MIN\)$")
+# Autogas per litre repeats lpg_auto in another unit; one unit per product keeps silver simple.
+SKIPPED = {"LPG AUTOMOBILE (B/L)": LITRE}
 
 COLUMNS: dict[str, dict[str, Any]] = {
     "price_month": {"data_type": "date", "nullable": False},
@@ -74,131 +92,104 @@ COLUMNS: dict[str, dict[str, Any]] = {
     "fetched_at_utc": {"data_type": "timestamp", "nullable": False},
 }
 
-Row = Sequence[Any]
+
+def fetch_raw() -> dict[str, Any]:
+    """The catalog's description of the dataset, then its CSV file, as one payload."""
+    response = httpx.get(CATALOG_API, params={"id": DATASET}, timeout=TIMEOUT)
+    response.raise_for_status()
+    package = response.json()["result"]
+    [resource] = [r for r in package["resources"] if r.get("format", "").upper() == "CSV"]
+    download = httpx.get(resource["url"], timeout=TIMEOUT, follow_redirects=True)
+    download.raise_for_status()
+    return {
+        "dataset": package["name"],
+        "license": package.get("license_title"),
+        "resource_url": resource["url"],
+        "last_modified": resource.get("last_modified"),
+        # utf-8-sig drops the byte-order mark the file starts with.
+        "csv": download.content.decode("utf-8-sig"),
+    }
 
 
-@dataclass(frozen=True)
-class MonthBlock:
-    month: date
-    min_row: Row
-    wavg_row: Row
-    max_row: Row
+def read_rows(text: str) -> list[dict[str, str]]:
+    reader = csv.DictReader(io.StringIO(text))
+    if reader.fieldnames != HEADER:
+        raise SchemaChangedError(f"{SOURCE}: columns are {reader.fieldnames}, expected {HEADER}")
+    return list(reader)
 
 
-def read_sheet(path: Path) -> list[list[Any]]:
-    """First sheet as rows of Python values; empty and error cells (#DIV/0!) become None."""
-    import xlrd
+def month_of(row: dict[str, str]) -> date:
+    if row["Month"] not in MONTHS or not row["Year"].isdigit():
+        raise SchemaChangedError(f"{SOURCE}: month {row['Year']!r} {row['Month']!r}")
+    return date(int(row["Year"]), MONTHS.index(row["Month"]) + 1, 1)
 
-    sheet = xlrd.open_workbook(str(path)).sheet_by_index(0)
-    keep = (xlrd.XL_CELL_NUMBER, xlrd.XL_CELL_TEXT)
+
+def price(value: str) -> float | None:
+    text = value.strip()
+    if text in ("", "-"):
+        return None
+    try:
+        number = float(text)
+    except ValueError as error:
+        raise SchemaChangedError(f"{SOURCE}: non-numeric price {value!r}") from error
+    # Monthly averages carry spreadsheet noise (49.224238...); 4 decimals are exact enough.
+    return round(number, 4)
+
+
+def validate(rows: Iterable[dict[str, str]]) -> None:
+    for row in rows:
+        product, statistic = row["Product"], row["Price"]
+        expected = PRODUCTS.get(product, (None, SKIPPED.get(product)))[1]
+        if expected is None:
+            raise SchemaChangedError(f"{SOURCE}: unknown product {product!r}")
+        if row["UNIT"] != expected:
+            raise SchemaChangedError(f"{SOURCE}: {product} is in {row['UNIT']!r}, not {expected}")
+        if statistic not in STATISTICS:
+            raise SchemaChangedError(f"{SOURCE}: unknown statistic {statistic!r}")
+
+
+def to_bronze(payload: dict[str, Any], fetched_at_utc: datetime) -> list[dict[str, Any]]:
+    rows = read_rows(payload["csv"])
+    validate(rows)
+    records: dict[tuple[date, str], dict[str, Any]] = {}
+    for row in rows:
+        if row["Product"] in SKIPPED:
+            continue
+        code = PRODUCTS[row["Product"]][0]
+        key = (month_of(row), code)
+        record = records.setdefault(
+            key,
+            {
+                "price_month": key[0],
+                "product_code": code,
+                "product_header": row["Product"],
+                "min_thb": None,
+                "wavg_thb": None,
+                "max_thb": None,
+                "source_file": payload["resource_url"],
+                "fetched_at_utc": fetched_at_utc,
+            },
+        )
+        column = STATISTICS[row["Price"]]
+        if record[column] is not None:
+            raise SchemaChangedError(f"{SOURCE}: {code} {key[0]} has two {row['Price']} rows")
+        record[column] = price(row["Value"])
+    if not records:
+        raise SchemaChangedError(f"{SOURCE}: the file holds no prices")
+    # A product with no price in a month was not sold yet; it gets no row.
     return [
-        [
-            sheet.cell_value(r, c) if sheet.cell_type(r, c) in keep else None
-            for c in range(sheet.ncols)
-        ]
-        for r in range(sheet.nrows)
+        record
+        for _, record in sorted(records.items())
+        if any(record[column] is not None for column in STATISTICS.values())
     ]
 
 
-def normalize(value: Any) -> str:
-    text = "" if value is None else str(value)
-    return re.sub(r"\s+", " ", text.replace("*", "").upper()).strip()
+def latest_month(payload: dict[str, Any]) -> date:
+    return max(month_of(row) for row in read_rows(payload["csv"]))
 
 
-def cell(row: Row, index: int) -> Any:
-    return row[index] if index < len(row) else None
-
-
-def column_header(rows: Sequence[Row], index: int) -> str:
-    parts = (normalize(cell(rows[r], index)) for r in HEADER_ROWS)
-    return " ".join(part for part in parts if part)
-
-
-def validate_layout(rows: Sequence[Row]) -> None:
-    if len(rows) <= max(HEADER_ROWS):
-        raise SchemaChangedError(f"{SOURCE}: sheet has only {len(rows)} rows")
-    title = " ".join(normalize(cell(row, 0)) for row in rows[:3])
-    if TITLE not in title:
-        raise SchemaChangedError(f"{SOURCE}: title {title!r} is not the Bangkok retail table")
-    for index, (expected, code) in PRODUCT_COLUMNS.items():
-        actual = column_header(rows, index)
-        if actual != expected:
-            raise SchemaChangedError(
-                f"{SOURCE}: column {index} ({code}) header is {actual!r}, expected {expected!r}"
-            )
-
-
-def label(row: Row) -> str:
-    return normalize(cell(row, 0))
-
-
-def month_blocks(rows: Sequence[Row]) -> list[MonthBlock]:
-    """Walk the label column; each (MIN) row must be followed by (WT.AVG) and (MAX)."""
-    blocks: list[MonthBlock] = []
-    year: int | None = None
-    for index, row in enumerate(rows):
-        text = label(row)
-        year_match = YEAR_LABEL.match(text)
-        month_match = MONTH_LABEL.match(text)
-        if year_match:
-            year = int(year_match.group(1))
-        if not (year_match or month_match):
-            continue
-        following = [label(rows[i]) if i < len(rows) else "" for i in (index + 1, index + 2)]
-        if not (following[0].startswith("(WT.AVG") and following[1].startswith("(MAX")):
-            raise SchemaChangedError(
-                f"{SOURCE}: row {index} {text!r} is not followed by (WT.AVG) and (MAX)"
-            )
-        if month_match:
-            if year is None:
-                raise SchemaChangedError(f"{SOURCE}: month row {index} before any year row")
-            month = MONTHS.index(month_match.group(1)) + 1
-            blocks.append(MonthBlock(date(year, month, 1), row, rows[index + 1], rows[index + 2]))
-    if not blocks:
-        raise SchemaChangedError(f"{SOURCE}: no month rows found")
-    months = [block.month for block in blocks]
-    if months != sorted(set(months)):
-        raise SchemaChangedError(f"{SOURCE}: months are duplicated or out of order")
-    return blocks
-
-
-def price(value: Any) -> float | None:
-    if value is None or value == "":
-        return None
-    if not isinstance(value, int | float):
-        raise SchemaChangedError(f"{SOURCE}: non-numeric price {value!r}")
-    # Monthly averages carry spreadsheet noise (31.3109677419...); 4 decimals keep satang-level
-    # averages exact enough for analysis.
-    return round(float(value), 4)
-
-
-def to_bronze(
-    rows: Sequence[Row], source_file: str, fetched_at_utc: datetime
-) -> list[dict[str, Any]]:
-    validate_layout(rows)
-    records = []
-    for block in month_blocks(rows):
-        for index, (header, code) in PRODUCT_COLUMNS.items():
-            values = [price(cell(r, index)) for r in (block.min_row, block.wavg_row, block.max_row)]
-            if all(value is None for value in values):
-                continue  # product not sold that month
-            records.append(
-                {
-                    "price_month": block.month,
-                    "product_code": code,
-                    "product_header": header,
-                    "min_thb": values[0],
-                    "wavg_thb": values[1],
-                    "max_thb": values[2],
-                    "source_file": source_file,
-                    "fetched_at_utc": fetched_at_utc,
-                }
-            )
-    return records
-
-
-def eppo_retail_price_monthly(rows: Sequence[Row], source_file: str, fetched_at_utc: datetime):
-    records = to_bronze(rows, source_file, fetched_at_utc)
+def eppo_retail_price_monthly(payload: dict[str, Any], fetched_at_utc: datetime):
+    records = to_bronze(payload, fetched_at_utc)
 
     @dlt.resource(
         name=TABLE,
@@ -214,25 +205,24 @@ def eppo_retail_price_monthly(rows: Sequence[Row], source_file: str, fetched_at_
 
 
 def load(
-    rows: Sequence[Row],
-    source_file: str,
+    payload: dict[str, Any],
     warehouse: str,
     fetched_at_utc: datetime | None = None,
     pipelines_dir: Path | None = None,
 ) -> Any:
     pipeline = bronze_pipeline("eppo", warehouse, pipelines_dir)
     stamp = fetched_at_utc or datetime.now(UTC)
-    return pipeline.run(eppo_retail_price_monthly(rows, source_file, stamp))
+    return pipeline.run(eppo_retail_price_monthly(payload, stamp))
 
 
 def main() -> None:
     from dotenv import load_dotenv
 
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--file", type=Path, required=True, help="Path to the downloaded P09.xls")
-    args = parser.parse_args()
+    argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args()
     load_dotenv()
-    print(load(read_sheet(args.file), args.file.name, warehouse_url()))
+    payload = fetch_raw()
+    print(f"{payload['dataset']}: up to {latest_month(payload):%Y-%m} ({payload['license']})")
+    print(load(payload, warehouse_url()))
 
 
 if __name__ == "__main__":

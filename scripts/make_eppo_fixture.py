@@ -1,65 +1,46 @@
-"""Cut a small JSON fixture out of the EPPO retail price workbook.
+"""Cut a small JSON fixture out of EPPO's retail price CSV.
 
-The workbook is public data but ~300 KB of legacy .xls; tests only need the header, a few
-month blocks and the edge cases. Rows go through ingestion.eppo.read_sheet, so the fixture is
-exactly what the parser sees (empty and #DIV/0! cells are null).
+The file is open data (DGA Open Government License, ADR-016) but holds 11,000 rows; tests need a
+few months that cover the edge cases: 2003 (products not sold yet), 2018, the 2020-10 diesel
+rename, 2023-12, and the latest month. The payload is what ingestion.eppo.fetch_raw returns.
 
-    uv run python -m scripts.make_eppo_fixture data/eppo/P09.xls
+    uv run python -m scripts.make_eppo_fixture
 """
 
 from __future__ import annotations
 
-import re
-import sys
-from pathlib import Path
+import csv
+import io
+from datetime import date
 
-from ingestion.eppo import label, read_sheet
-from scripts.spike_sources import FIXTURES, envelope, save_fixture
+from ingestion.eppo import HEADER, fetch_raw, latest_month, month_of, read_rows
+from scripts.spike_sources import envelope, save_fixture
 
-
-def pick_rows(rows: list[list]) -> list[int]:
-    """Header, then blocks for: 2003 (sparse products), 2018 (year summary with #DIV/0!), the
-    2020-10 diesel rename, the lowercase "-Dec" label, the latest month, and the footnotes."""
-    labels = [label(row) for row in rows]
-    data_start = next(i for i, text in enumerate(labels) if re.match(r"^\d{4}", text))
-    picked = set(range(data_start))  # title and header rows
-
-    def block(start: int) -> None:
-        picked.update(range(start, min(start + 3, len(rows))))
-
-    def first(pattern: str, after: int = 0) -> int:
-        return next(i for i in range(after, len(rows)) if re.match(pattern, labels[i]))
-
-    y2003 = first(r"^2003")
-    block(y2003)
-    block(first(r"^-JAN", y2003))
-    block(first(r"^-FEB", y2003))
-    y2018 = first(r"^2018")
-    block(y2018)
-    block(first(r"^-JAN", y2018))
-    y2020 = first(r"^2020")
-    block(y2020)
-    block(first(r"^-SEP", y2020))
-    block(first(r"^-OCT", y2020))
-    lowercase = next((i for i, row in enumerate(rows) if str(row[0]).strip().startswith("-Dec")))
-    year_before = max(i for i in range(lowercase) if re.match(r"^\d{4}", labels[i]))
-    block(year_before)
-    block(lowercase)
-    last_month = max(i for i, text in enumerate(labels) if re.match(r"^-[A-Z]{3}", text))
-    last_year = max(i for i in range(last_month) if re.match(r"^\d{4}", labels[i]))
-    block(last_year)
-    block(last_month)
-    picked.update(range(last_month + 3, len(rows)))  # footnotes
-    return sorted(picked)
+MONTHS = [
+    date(2003, 1, 1),
+    date(2003, 2, 1),
+    date(2018, 1, 1),
+    date(2020, 9, 1),
+    date(2020, 10, 1),
+    date(2023, 12, 1),
+]
 
 
-def main(path: Path) -> None:
-    rows = read_sheet(path)
-    sample = [rows[i] for i in pick_rows(rows)]
-    doc = envelope("eppo_p09", sample, f"{path.name}, rows cut by scripts/make_eppo_fixture.py")
-    out = save_fixture("eppo_p09_sample", doc, FIXTURES)
-    print(f"{len(sample)} of {len(rows)} rows -> {out}")
+def cut(text: str, months: set[date]) -> str:
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=HEADER, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(row for row in read_rows(text) if month_of(row) in months)
+    return out.getvalue()
+
+
+def main() -> None:
+    payload = fetch_raw()
+    months = {*MONTHS, latest_month(payload)}
+    payload["csv"] = cut(payload["csv"], months)
+    note = f"catalog.eppo.go.th {payload['dataset']}, cut to {len(months)} months"
+    print(save_fixture("eppo", envelope("eppo", payload, note)))
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main()
