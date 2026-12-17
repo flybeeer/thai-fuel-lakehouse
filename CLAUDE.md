@@ -6,7 +6,7 @@ Context for Claude Code working in this repo. Keep it current: update the **Stat
 
 End-to-end open lakehouse for Thai fuel prices, built as a portfolio project by a senior data engineer (Azure Databricks background) to show a modern open stack and governed AI access to data. Solo project, ~6 hours/week, free tiers only.
 
-- **Batch:** dlt loads Bangchak pump prices, BOT USD/THB, Brent (`BZ=F`) and EPPO history into bronze.
+- **Batch:** dlt loads Bangchak pump prices, BOT USD/THB, Brent (US EIA spot price, ADR-014) and EPPO history into bronze.
 - **Stream:** producers send `market.ticks` and `pump.price_changed` to Kafka (Aiven free tier); an AIS bridge sends Kystverket (Norway) tanker positions to `ais.messages`; a micro-batch consumer writes to bronze.
 - **Storage:** Apache Iceberg on GCS bucket `thai-fuel-lakehouse-data` (us-central1), medallion bronze/silver/gold.
 - **Transform:** dbt-core + DuckDB, SCD2 snapshots, model contracts, tests.
@@ -124,5 +124,6 @@ terraform init ; terraform validate ; terraform plan
 - **Timed runs and MCP on GCS (2026-12-16):** the first five timed `stream` runs and the first timed `daily` run succeeded, each started within about 30 seconds. The MCP server read all seven tables from GCS; the first answer took 38 seconds.
 - **Kafka addresses (merged in PR #12, 2026-12-16):** `stream.yml` reads `KAFKA_BOOTSTRAP_SERVERS` and `SCHEMA_REGISTRY_URL` from secrets, so logs mask them. A run on `main` passed with both masked; the old repo variables and the logs of the 11 earlier `stream` runs were deleted. If the address changes, update `.env` and both secrets.
 - **Public (2026-12-17):** the repository is public, under MIT (PR #13).
-- **Dashboard hosting (2026-12-17, branch `dashboard-pages`):** ADR-013, proposed. `dashboard.yml` builds and deploys to GitHub Pages after `daily`; tried locally on the real warehouse under `/thai-fuel-lakehouse/`, not yet in Actions. Do not switch Pages on while Brent comes from Yahoo Finance, whose terms forbid redistribution. EIA's daily Europe Brent spot price is the candidate.
-- **Next:** replace Yahoo as the Brent source, then merge ADR-013 and switch Pages on; the user fills the [brackets] in the blog draft; retry the AIS feed, then decide on the VM (its IPv4 address may cost about USD 3.65 a month); the user creates a LINE channel and sets its token and `LINE_ALERT_ENABLED`; watch for the first `pump.price_changed` event.
+- **Brent from EIA (merged in PR #15, 2026-12-17):** ADR-014. Yahoo forbids redistribution, so Brent now comes from EIA's public-domain workbook (RBRTE, weekly release, no key) into `bronze/brent_spot_daily`; 5,941 days from 2003-01-02. Silver `brent_daily.spot_usd_per_bbl`; gold unchanged. `daily` run 49981489797 published silver and gold with EIA prices. Old `bronze/brent_daily` (Yahoo) is unused and can be deleted. `market.ticks` still uses Yahoo.
+- **Dashboard hosting (2026-12-17, branch `dashboard-pages`):** ADR-013. `dashboard.yml` builds and deploys to GitHub Pages after `daily`; tried locally on the real warehouse under `/thai-fuel-lakehouse/`, not yet in Actions. The user switches Pages on (Source: GitHub Actions) before the merge.
+- **Next:** merge ADR-013 and check the first deployment; decide about Yahoo for `market.ticks`; the user fills the [brackets] in the blog draft; retry the AIS feed, then decide on the VM (its IPv4 address may cost about USD 3.65 a month); the user creates a LINE channel and sets its token and `LINE_ALERT_ENABLED`; watch for the first `pump.price_changed` event.

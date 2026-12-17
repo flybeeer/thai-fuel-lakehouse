@@ -3,39 +3,33 @@ version: 2
 models:
   - name: brent_daily
     config: {meta: {mcp: true}}
-    description: Brent crude futures (BZ=F) daily bars in USD per barrel, one row per trading day.
+    description: Europe Brent spot price (FOB) from the US EIA in USD per barrel, one row per trading day.
     data_tests:
       - unique_key:
           arguments:
-            columns: [symbol, trade_date]
+            columns: [series, trade_date]
     columns:
       - name: trade_date
         config: {meta: {classification: public}}
         data_type: date
         constraints: [{type: not_null}]
-      - name: symbol
+      - name: series
         config: {meta: {classification: public}}
+        description: EIA's series key, RBRTE.
         data_type: varchar
         constraints: [{type: not_null}]
-      - name: open_usd_per_bbl
-        config: {meta: {classification: public}}
-        data_type: double
-      - name: high_usd_per_bbl
-        config: {meta: {classification: public}}
-        data_type: double
-      - name: low_usd_per_bbl
-        config: {meta: {classification: public}}
-        data_type: double
-      - name: close_usd_per_bbl
+      - name: spot_usd_per_bbl
         config: {meta: {classification: public}}
         data_type: double
         constraints: [{type: not_null}]
         data_tests:
           - within_range:
               arguments: {min_value: 5, max_value: 300}
-      - name: contracts_traded
+      - name: released_on
         config: {meta: {classification: public}}
-        data_type: bigint
+        description: Day EIA published the workbook this price was last read from.
+        data_type: date
+        constraints: [{type: not_null}]
       - name: fetched_at_utc
         config: {meta: {classification: internal}}
         data_type: timestamp with time zone

@@ -1,6 +1,6 @@
 # ADR-013: The dashboard on GitHub Pages, rebuilt after each daily run
 
-Status: Proposed. Waiting for a Brent source that may be republished (see Open question).
+Status: Accepted.
 
 ## Context
 
@@ -24,10 +24,9 @@ day: 1 GB per site, 100 GB of traffic a month; the site is 1.1 MB.
 - The site is at most a day old. If `daily` fails, it keeps showing the previous data.
 - The exported metrics are public: as files on the site, and for a day as a workflow artifact.
 
-## Open question
+## Data on the site
 
-Yahoo's help page says: "You must not redistribute information displayed on or provided by Yahoo
-Finance." Its terms also require permission for automated collection. Brent (`BZ=F`) comes from
-there, and the site shows its monthly average and values computed from it. The US Energy
-Information Administration publishes a daily Europe Brent spot price and describes its
-publications as public domain. Until Brent comes from such a source, Pages stays switched off.
+Brent came from Yahoo Finance, which forbids redistribution, until ADR-014 replaced it with the
+US EIA, which allows it with credit. The terms of EPPO, the Bank of Thailand and Bangchak have not
+been checked for republishing; their figures are public prices and rates, and the footer names
+each source. Check those terms before the site is promoted.

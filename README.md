@@ -5,7 +5,7 @@ sources, on an open lakehouse built for free tiers: dlt, Kafka, Apache Iceberg o
 Storage, dbt with DuckDB, Dagster, a metrics layer, a dashboard, and an MCP server that lets AI
 assistants query only the data marked for them.
 
-In November 2026, a litre of Gasohol 95 cost 39.18 baht in Bangkok on average. Crude oil was 51%
+In November 2026, a litre of Gasohol 95 cost 39.18 baht in Bangkok on average. Crude oil was 52%
 of that.
 
 ![Dashboard: retail price of Gasohol 95 against crude cost since 2007](docs/images/dashboard.png)
@@ -17,7 +17,8 @@ flowchart LR
   subgraph sources [Sources]
     bangchak[Bangchak pump prices]
     bot[Bank of Thailand USD/THB]
-    yahoo[Yahoo Finance: Brent, USD/THB]
+    eia[US EIA: Brent]
+    yahoo[Yahoo Finance: market ticks]
     eppo[EPPO monthly prices since 2003]
     ais[AIS ship positions, Norway]
   end
@@ -33,7 +34,7 @@ flowchart LR
     gold[(gold)]
   end
 
-  bangchak & bot & yahoo & eppo -->|dlt| bronze
+  bangchak & bot & eia & eppo -->|dlt| bronze
   bangchak & yahoo -->|producers| topics
   ais -.->|bridge, not deployed| topics
   topics -->|micro-batch consumer| bronze
@@ -125,8 +126,9 @@ To run it on your own accounts, copy `.env.example` to `.env` and follow the REA
 
 ## Data sources
 
-EPPO (Energy Policy and Planning Office, Thailand), Bangchak, Bank of Thailand, Yahoo Finance
-(`BZ=F`, `THB=X`). The AIS bridge is written for data under the Norwegian licence for Open
+EPPO (Energy Policy and Planning Office, Thailand), Bangchak, Bank of Thailand, and the U.S.
+Energy Information Administration (Europe Brent spot price, public domain). Kafka's market ticks
+come from Yahoo Finance and are not published. The AIS bridge is written for data under the Norwegian licence for Open
 Government data (NLOD) distributed by Kystverket. The data belongs to its sources; check their
 terms before reusing it.
 

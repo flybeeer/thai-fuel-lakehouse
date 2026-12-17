@@ -32,8 +32,9 @@ daily = define_asset_job(
     description="Load Brent, BOT and Bangchak, rebuild silver and gold, check freshness.",
 )
 
-# Bangchak posts the day's prices before 05:00; BOT's rate for the previous business day and
-# Brent's previous close are out by then too. cron-job.org starts the same job in CI (ADR-010).
+# Bangchak posts the day's prices before 05:00, and BOT's rate for the previous business day is
+# out by then too. EIA adds a week of Brent prices every Wednesday, US time. cron-job.org starts
+# the same job in CI (ADR-010).
 daily_schedule = ScheduleDefinition(
     job=daily, cron_schedule="0 7 * * *", execution_timezone="Asia/Bangkok"
 )

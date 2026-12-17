@@ -48,7 +48,7 @@ models:
   - name: fct_pump_price_daily
     config: {meta: {mcp: true}}
     description: >
-      Bangchak pump price per day and product, with the USD/THB rate and Brent close as of the
+      Bangchak pump price per day and product, with the USD/THB rate and Brent spot price as of the
       same day, Brent converted to baht per litre, and the gap between pump price and Brent.
     data_tests:
       - unique_key:
@@ -88,7 +88,7 @@ models:
         data_type: double
       - name: brent_trade_date
         config: {meta: {classification: public}}
-        description: Trading day whose Brent close is used (the latest on or before price_date).
+        description: Trading day whose Brent price is used (the latest on or before price_date).
         data_type: date
       - name: brent_usd_per_bbl
         config: {meta: {classification: public}}
@@ -150,7 +150,6 @@ models:
         data_type: bigint
       - name: brent_usd_per_bbl_avg
         config: {meta: {classification: public}}
-        description: Null before August 2007, where Yahoo's BZ=F history starts.
         data_type: double
       - name: brent_thb_per_litre_avg
         config: {meta: {classification: public}}

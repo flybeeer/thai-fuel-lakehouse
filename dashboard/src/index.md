@@ -49,7 +49,7 @@ const latestMarket = market.find((row) => +row.metric_time__month === +latest.me
 
 <div class="card">
   <h2>${productName(product)}: retail price and crude cost</h2>
-  <h3>Monthly average, THB per litre. Brent prices start in August 2007.</h3>
+  <h3>Monthly average, THB per litre.</h3>
   ${legend([["Retail price", colors.price], ["Crude cost (Brent)", colors.crude]])}
   ${resize((width) => priceVersusCrude(rows, {width}))}
 </div>
@@ -63,7 +63,7 @@ const latestMarket = market.find((row) => +row.metric_time__month === +latest.me
 <div class="grid grid-cols-2">
   <div class="card">
     <h2>Brent crude</h2>
-    <h3>Monthly average of daily closes. The last month may be incomplete.</h3>
+    <h3>Monthly average of Europe Brent spot prices. The last month may be incomplete.</h3>
     ${resize((width) => singleLine(market, {width, y: "brent_usd_per_bbl", label: "USD per barrel", stroke: colors.crude}))}
   </div>
   <div class="card">

@@ -1,3 +1,6 @@
+// EIA asks for an acknowledgment with the publication date; it releases prices every week.
+const published = new Date().toLocaleDateString("en-US", {month: "short", year: "numeric"});
+
 export default {
   title: "Thai fuel prices",
   root: "src",
@@ -9,5 +12,5 @@ export default {
   pager: false,
   toc: false,
   search: false,
-  footer: "Sources: EPPO, Bangchak, Bank of Thailand, Yahoo Finance (BZ=F)."
+  footer: `Sources: EPPO, Bangchak, Bank of Thailand, U.S. Energy Information Administration (${published}).`
 };

@@ -27,8 +27,7 @@ uv run python -m scripts.sample_dashboard_data
 | `src/data/` | Exported files, git-ignored |
 
 `.github/workflows/dashboard.yml` builds the site after each `daily` run and deploys it to GitHub
-Pages (ADR-013). Pages is not switched on yet: the Brent prices come from Yahoo Finance, which does
-not allow republishing them.
+Pages (ADR-013).
 
 Pages only show metrics. To add or change a calculation, edit `dbt/models/semantic`.
 Observable Framework sends usage data unless `OBSERVABLE_TELEMETRY_DISABLE=true` is set.

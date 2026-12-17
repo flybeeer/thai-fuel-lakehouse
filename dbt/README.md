@@ -39,7 +39,7 @@ Each run starts from an empty DuckDB file, so a `--select` must include upstream
 | `dim_date` | day | Calendar from 2003 to today; MetricFlow's time spine |
 | `dim_product` | product_code | Fuel group, unit, whether EPPO and Bangchak carry it |
 | `fct_pump_price_daily` | day × Bangchak product | Pump price, USD/THB and Brent as of that day, Brent in THB/litre, pump minus Brent |
-| `fct_retail_price_monthly` | month × EPPO product | Retail min/avg/max since 2003 with monthly USD/THB and Brent (from 2007-08) |
+| `fct_retail_price_monthly` | month × EPPO product | Retail min/avg/max since 2003 with monthly USD/THB and Brent |
 
 Brent is converted with that trading day's BOT rate before averaging. "Pump minus Brent" covers
 taxes, the oil fund, refining and retail margins together.
