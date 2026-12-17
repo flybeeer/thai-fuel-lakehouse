@@ -8,6 +8,9 @@ assistants query only the data marked for them.
 In November 2026, a litre of Gasohol 95 cost 39.18 baht in Bangkok on average. Crude oil was 52%
 of that.
 
+**Live dashboard: [flybeeer.github.io/thai-fuel-lakehouse](https://flybeeer.github.io/thai-fuel-lakehouse/)**,
+rebuilt after every daily run.
+
 ![Dashboard: retail price of Gasohol 95 against crude cost since 2007](docs/images/dashboard.png)
 
 ## Architecture
@@ -44,7 +47,7 @@ flowchart LR
   bronze --> dbt[dbt on DuckDB<br/>build and test]
   dbt -->|only if every test passes| silver & gold
   dbt --> metrics[Metrics<br/>MetricFlow]
-  metrics --> dashboard[Dashboard<br/>Observable Framework]
+  metrics --> dashboard[Dashboard<br/>Observable Framework<br/>on GitHub Pages]
   gold & silver --> mcp[MCP server<br/>allowlist and audit log]
   metrics -->|definitions| mcp
   mcp --> assistant[AI assistant]
@@ -76,7 +79,8 @@ monthly bill has been seen yet.
 | GitHub Actions | about 300 minutes a month for the scheduled jobs, plus CI | USD 12 a month, about 2,000 minutes; free for public repositories |
 | Kafka and Schema Registry, Aiven | 4 topics | 5 topics, 250 KiB/s; powers off when idle |
 | cron-job.org | 7 calls a day | free |
-| Dashboard and MCP server | run locally | nothing to pay |
+| GitHub Pages | the dashboard, rebuilt after each daily run | free for public repositories |
+| MCP server | runs locally | nothing to pay |
 | Optional: VM for the AIS bridge | off | VM and disk free; its IPv4 address about USD 3.65 a month |
 
 Class A operations are the closest limit, because writes and listings both count. A budget alert of
