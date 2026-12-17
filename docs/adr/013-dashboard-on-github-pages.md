@@ -27,6 +27,5 @@ day: 1 GB per site, 100 GB of traffic a month; the site is 1.1 MB.
 ## Data on the site
 
 Brent came from Yahoo Finance, which forbids redistribution, until ADR-014 replaced it with the
-US EIA, which allows it with credit. The terms of EPPO, the Bank of Thailand and Bangchak have not
-been checked for republishing; their figures are public prices and rates, and the footer names
-each source. Check those terms before the site is promoted.
+US EIA, which allows it with credit. The terms of EPPO, the Bank of Thailand and Bangchak were
+checked later, and the decision to keep Bangchak's pump prices on the site is in ADR-015.

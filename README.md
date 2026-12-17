@@ -131,7 +131,9 @@ To run it on your own accounts, copy `.env.example` to `.env` and follow the REA
 ## Data sources
 
 EPPO (Energy Policy and Planning Office, Thailand), Bangchak, Bank of Thailand, and the U.S.
-Energy Information Administration (Europe Brent spot price, public domain). Kafka's market ticks
+Energy Information Administration (Europe Brent spot price, public domain). Their reuse terms, and
+why Bangchak's prices are on the dashboard although its terms allow personal use only, are in
+[ADR-015](docs/adr/015-data-terms-on-the-public-site.md). Kafka's market ticks
 come from Yahoo Finance and are not published. The AIS bridge is written for data under the Norwegian licence for Open
 Government data (NLOD) distributed by Kystverket. The data belongs to its sources; check their
 terms before reusing it.
