@@ -21,13 +21,16 @@ uv run python -m scripts.sample_dashboard_data
 | Path | Contents |
 | --- | --- |
 | `src/index.md` | Monthly retail price and crude cost per product since 2003 |
-| `src/pump.md` | Bangchak's latest pump prices and their history |
 | `src/metrics.md` | Metric definitions, from the semantic layer |
 | `src/components/` | Charts and number formats |
 | `src/data/` | Exported files, git-ignored |
 
 `.github/workflows/dashboard.yml` builds the site after each `daily` run and deploys it to GitHub
 Pages (ADR-013).
+
+Bangchak's pump prices stay in the lakehouse but are not on the site: Bangchak's terms allow
+personal, non-commercial use only (ADR-015). The deploy workflow exports with
+`--exclude pump_daily`, so the file is not built or uploaded.
 
 Pages only show metrics. To add or change a calculation, edit `dbt/models/semantic`.
 Observable Framework sends usage data unless `OBSERVABLE_TELEMETRY_DISABLE=true` is set.

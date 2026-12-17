@@ -93,15 +93,24 @@ class Metrics:
         return self._engine.explain(request).sql_statement.sql
 
 
-def export(paths: Paths, out_dir: Path) -> dict[str, int]:
-    """Write one CSV per saved query, and the metric definitions; return the rows per query."""
+def export(paths: Paths, out_dir: Path, exclude: frozenset[str] = frozenset()) -> dict[str, int]:
+    """Write one CSV per saved query, and the metric definitions; return the rows per query.
+
+    Saved queries named in ``exclude`` are not run, so their data never reaches ``out_dir``.
+    """
     metrics = Metrics(paths.target_dir)
+    unknown = exclude - set(metrics.saved_queries)
+    if unknown:
+        # A misspelt name would otherwise let the data it was meant to hold back through.
+        raise ValueError(f"no saved query named {', '.join(sorted(unknown))}")
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = {}
     con = duckdb.connect(str(paths.duckdb_file), read_only=True)
     try:
         con.execute("set TimeZone = 'UTC'")
         for name in metrics.saved_queries:
+            if name in exclude:
+                continue
             result = con.sql(metrics.saved_query_sql(name)).order("all")
             rows[name] = len(result)
             if not rows[name]:
@@ -120,8 +129,16 @@ def export(paths: Paths, out_dir: Path) -> dict[str, int]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=EXPORT_DIR, help="directory for the files")
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="SAVED_QUERY",
+        help="skip a saved query; repeat for more (the public site leaves out pump_daily, ADR-015)",
+    )
     args = parser.parse_args()
-    for name, rows in export(Paths.under(DBT_DIR / "target"), args.out).items():
+    target = Paths.under(DBT_DIR / "target")
+    for name, rows in export(target, args.out, frozenset(args.exclude)).items():
         print(f"{name}: {rows} rows")
 
 

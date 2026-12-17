@@ -82,33 +82,3 @@ export function singleLine(rows, {width, x = "metric_time__month", y, label, str
     ]
   });
 }
-
-// Each bar is one price, split into crude and everything else; the gap is drawn with insets.
-export function pumpBars(rows, {width}) {
-  const name = "pump_price__bangchak_product_name";
-  const price = "pump_price_thb_per_litre";
-  const crude = (row) => row[price] - row.pump_margin_over_crude_thb_per_litre;
-  const title = (row) =>
-    [
-      row[name],
-      `Pump price: ${baht(row[price])}`,
-      `Crude cost: ${baht(crude(row))}`,
-      `Taxes, oil fund, refining, margins: ${baht(row.pump_margin_over_crude_thb_per_litre)}`
-    ].join("\n");
-  return Plot.plot({
-    width,
-    height: rows.length * 38 + 8,
-    marginTop: 4,
-    marginBottom: 4,
-    marginLeft: 170,
-    marginRight: 48,
-    x: {domain: [0, Math.max(...rows.map((row) => row[price]))], axis: null},
-    y: {label: null, domain: rows.map((row) => row[name]), tickSize: 0, padding: 0.4},
-    marks: [
-      Plot.barX(rows, {y: name, x1: 0, x2: crude, fill: CRUDE, insetRight: 1}),
-      Plot.barX(rows, {y: name, x1: crude, x2: price, fill: REST, insetLeft: 1, rx2: 4}),
-      Plot.text(rows, {y: name, x: price, text: (row) => baht(row[price]), dx: 6, textAnchor: "start"}),
-      Plot.tip(rows, Plot.pointerY({y: name, x: price, title, anchor: "right"}))
-    ]
-  });
-}

@@ -128,6 +128,18 @@ def test_every_saved_query_becomes_a_file(exported):
     assert {path.stem for path in out.glob("*.csv")} == set(rows)
 
 
+def test_an_excluded_saved_query_writes_no_file(paths, tmp_path):
+    out = tmp_path / "out"
+    rows = export(paths, out, exclude=frozenset({"pump_daily"}))
+    assert set(rows) == {"market_monthly", "retail_monthly"}
+    assert not (out / "pump_daily.csv").exists()
+
+
+def test_excluding_an_unknown_saved_query_fails(paths, tmp_path):
+    with pytest.raises(ValueError, match="pump_dialy"):
+        export(paths, tmp_path / "out", exclude=frozenset({"pump_dialy"}))
+
+
 def test_every_metric_is_documented(exported):
     _, out = exported
     definitions = json.loads((out / "metrics.json").read_text(encoding="utf-8"))

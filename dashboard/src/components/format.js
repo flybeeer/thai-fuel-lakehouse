@@ -11,9 +11,6 @@ export const signedPercent = (value) =>
 export const month = (date) =>
   date.toLocaleDateString("en-GB", {month: "short", year: "numeric", timeZone: "UTC"});
 
-export const day = (date) =>
-  date.toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"});
-
 // "gasohol_95_e10" -> "Gasohol 95 E10"
 export const productName = (code) =>
   code

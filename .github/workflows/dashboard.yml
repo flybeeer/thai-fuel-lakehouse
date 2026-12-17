@@ -50,7 +50,9 @@ jobs:
         run: uv run --no-sync python -m transform.build --no-publish
         env:
           LAKEHOUSE_BUCKET: ${{ vars.LAKEHOUSE_BUCKET }}
-      - run: uv run --no-sync python -m semantic.export
+      # Bangchak's terms allow personal, non-commercial use only, so its prices stay out of the
+      # public site and out of the artifact, which anyone can download from a public repo (ADR-015).
+      - run: uv run --no-sync python -m semantic.export --exclude pump_daily
       - uses: actions/upload-artifact@v4
         with:
           name: metrics
@@ -77,6 +79,12 @@ jobs:
           cache-dependency-path: dashboard/package-lock.json
       - run: npm --prefix dashboard ci
       - run: npm --prefix dashboard run build
+      - name: Check that no Bangchak data is in the site
+        run: |
+          if grep -rl "bangchak_product_name" dashboard/dist; then
+            echo "::error::the site holds Bangchak pump prices (ADR-015)"
+            exit 1
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dashboard/dist
