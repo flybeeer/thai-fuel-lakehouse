@@ -45,7 +45,7 @@ create table gold.zone_event as from (values
 ) t(event_at, terminal_code, event_type);
 create table silver.brent_daily as from (values
     (date '2007-08-01', 70.0), (date '2007-08-02', 80.0)
-) t(trade_date, close_usd_per_bbl);
+) t(trade_date, spot_usd_per_bbl);
 create table silver.usd_thb_daily as from (values
     (date '2007-08-01', 34.0), (date '2007-08-02', 35.0)
 ) t(rate_date, thb_per_usd);

@@ -23,7 +23,7 @@ const today = d3.sort(
 
 <div class="card">
   <h2>Prices on ${day(latestDay)}</h2>
-  <h3>THB per litre. Crude cost is the latest Brent close in baht; the rest covers taxes, the oil fund, refining and retail margins.</h3>
+  <h3>THB per litre. Crude cost is the latest Brent spot price in baht, up to about a week old; the rest covers taxes, the oil fund, refining and retail margins.</h3>
   ${legend([["Crude cost (Brent)", colors.crude], ["Everything else", colors.rest]])}
   ${resize((width) => pumpBars(today, {width}))}
 </div>

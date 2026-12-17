@@ -70,7 +70,7 @@ def test_daily_job_loads_bronze_builds_and_checks():
     job = defs.resolve_job_def("daily")
     steps = {node.name for node in job.graph.nodes}
     assert steps == {
-        "bronze__brent_daily",
+        "bronze__brent_spot_daily",
         "bronze__bot_fx_daily",
         "bronze__bangchak_price_snapshot",
         "dbt_build_and_publish",

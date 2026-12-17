@@ -13,9 +13,9 @@ with fx_monthly as (
 brent_in_baht as (
     select
         brent.trade_date,
-        brent.close_usd_per_bbl,
-        brent.close_usd_per_bbl * fx.thb_per_usd / {{ var('litres_per_barrel') }}
-            as close_thb_per_litre
+        brent.spot_usd_per_bbl,
+        brent.spot_usd_per_bbl * fx.thb_per_usd / {{ var('litres_per_barrel') }}
+            as spot_thb_per_litre
     from {{ ref('brent_daily') }} as brent
     asof left join {{ ref('usd_thb_daily') }} as fx
         on brent.trade_date >= fx.rate_date
@@ -24,8 +24,8 @@ brent_in_baht as (
 brent_monthly as (
     select
         cast(date_trunc('month', trade_date) as date) as price_month,
-        avg(close_usd_per_bbl) as brent_usd_per_bbl_avg,
-        avg(close_thb_per_litre) as brent_thb_per_litre_avg,
+        avg(spot_usd_per_bbl) as brent_usd_per_bbl_avg,
+        avg(spot_thb_per_litre) as brent_thb_per_litre_avg,
         count(*) as brent_days
     from brent_in_baht
     group by 1

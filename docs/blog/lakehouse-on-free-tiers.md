@@ -3,7 +3,7 @@
 *Draft. Replace the parts in [brackets] before publishing.*
 
 In November 2026, a litre of Gasohol 95 cost 39.18 baht in Bangkok on average, and crude oil was
-51% of that. To be able to write that sentence, I built a lakehouse: public data sources, Kafka,
+52% of that. To be able to write that sentence, I built a lakehouse: public data sources, Kafka,
 Apache Iceberg, dbt, a dashboard, and a server that lets an AI assistant query the result.
 
 I work with Azure Databricks. The platform takes care of storage, scheduling and access control for

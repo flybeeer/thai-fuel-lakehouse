@@ -14,8 +14,8 @@ metrics:
   - name: retail_crude_cost_thb_per_litre
     label: Crude cost (THB/litre)
     description: >
-      Brent converted to baht per litre for the months and products in the query. Null before
-      August 2007. Crude oil itself, not the refined product.
+      Brent converted to baht per litre for the months and products in the query.
+      Crude oil itself, not the refined product.
     type: simple
     type_params:
       measure: retail_crude_cost_avg
@@ -72,7 +72,7 @@ metrics:
   - name: pump_margin_over_crude_thb_per_litre
     label: Pump price minus crude (THB/litre)
     description: >
-      Bangchak pump price minus the latest Brent close in baht per litre. Taxes, the oil fund,
+      Bangchak pump price minus the latest Brent spot price in baht per litre. Taxes, the oil fund,
       refining and retail margins together.
     type: simple
     type_params:
@@ -80,10 +80,10 @@ metrics:
 
   - name: brent_usd_per_bbl
     label: Brent (USD/barrel)
-    description: Average Brent front-month close over trading days.
+    description: Average Europe Brent spot price (EIA) over trading days.
     type: simple
     type_params:
-      measure: brent_close_avg
+      measure: brent_spot_avg
 
   - name: usd_thb_rate
     label: USD/THB
