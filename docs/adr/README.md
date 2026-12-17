@@ -18,3 +18,4 @@ Each ADR is half a page: context, decision, consequences. Status is one of Propo
 | [012](012-mcp-server-governance.md) | Read-only MCP server that only holds what it may show | Accepted |
 | [013](013-dashboard-on-github-pages.md) | The dashboard on GitHub Pages, rebuilt after each daily run | Accepted |
 | [014](014-brent-from-eia.md) | Brent from the US EIA instead of Yahoo Finance | Accepted |
+| [015](015-data-terms-on-the-public-site.md) | Reuse terms of the sources on the public site | Accepted |
