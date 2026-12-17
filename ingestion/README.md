@@ -6,7 +6,7 @@ dlt sources that load raw source data into bronze Iceberg tables (ADR-004: no ca
 | --- | --- | --- | --- |
 | `brent.py` | `bronze/brent_spot_daily` | `series`, `price_date` | `uv run python -m ingestion.brent` (backfill: `--since 2003-01-01`; ADR-014) |
 | `bangchak.py` | `bronze/bangchak_price_snapshot` | `snapshot_date`, `product_name` | `uv run python -m ingestion.bangchak` (a few times a day at most) |
-| `eppo.py` | `bronze/eppo_retail_price_monthly` | `price_month`, `product_code` | `uv run python -m ingestion.eppo --file data/eppo/P09.xls` (manual download, ADR-005) |
+| `eppo.py` | `bronze/eppo_retail_price_monthly` | `price_month`, `product_code` | `uv run python -m ingestion.eppo` (EPPO's open data catalog, ADR-016) |
 | `bot_fx.py` | `bronze/bot_fx_daily` | `rate_date` | `uv run python -m ingestion.bot_fx --days 30` (backfill: `--start 2020-01-01`) |
 
 Shared pieces:

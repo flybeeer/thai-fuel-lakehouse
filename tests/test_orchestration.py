@@ -73,11 +73,10 @@ def test_daily_job_loads_bronze_builds_and_checks():
         "bronze__brent_spot_daily",
         "bronze__bot_fx_daily",
         "bronze__bangchak_price_snapshot",
+        "bronze__eppo_retail_price_monthly",
         "dbt_build_and_publish",
         "bronze_freshness",
     }
-    # EPPO is loaded by hand: Dagster knows the table but never materializes it.
-    assert not defs.resolve_asset_graph().get(key("bronze/eppo_retail_price_monthly")).is_executable
 
 
 def freshness_json(statuses):
@@ -125,7 +124,7 @@ def test_transform_asset_materializes_every_table(manifest, tmp_path):
     brent.load(payload("brent.json"), warehouse, fetched_at, pipelines)
     bot_fx.load(payload("bot_fx.json"), warehouse, fetched_at, pipelines)
     bangchak.load(payload("bangchak_redacted.json"), warehouse, fetched_at, pipelines)
-    eppo.load(payload("eppo_p09_sample.json"), "P09.xls", warehouse, fetched_at, pipelines)
+    eppo.load(payload("eppo.json"), warehouse, fetched_at, pipelines)
     create_ais_table(warehouse, pipelines)
 
     shared_file = DBT_DIR / "target" / "lakehouse.duckdb"

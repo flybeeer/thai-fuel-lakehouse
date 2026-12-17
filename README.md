@@ -126,11 +126,12 @@ To run it on your own accounts, copy `.env.example` to `.env` and follow the REA
 - The AIS feed was unreachable when the bridge was built. Decoding is tested on recorded lines, and
   the tanker tables are empty.
 - The LINE alert has only run without sending.
-- EPPO's workbook is downloaded by hand each month, because the site blocks scripts.
+- EPPO's open data file runs two to three months behind, so the latest month is not the last one.
 
 ## Data sources
 
-EPPO (Energy Policy and Planning Office, Thailand), Bangchak, Bank of Thailand, and the U.S.
+EPPO (Energy Policy and Planning Office, Thailand; retail prices from its open data catalog, listed
+on data.go.th under the DGA Open Government License), Bangchak, Bank of Thailand, and the U.S.
 Energy Information Administration (Europe Brent spot price, public domain). Their reuse terms, and
 why Bangchak's prices are on the dashboard although its terms allow personal use only, are in
 [ADR-015](docs/adr/015-data-terms-on-the-public-site.md). Kafka's market ticks

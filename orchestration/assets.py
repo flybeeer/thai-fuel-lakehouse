@@ -77,18 +77,25 @@ def bangchak_price_snapshot(lakehouse: Lakehouse) -> MaterializeResult:
     return MaterializeResult(metadata={"products": len(bangchak.unpack(payload)[1])})
 
 
-# Loaded by hand from a browser download (ADR-005), so Dagster only knows it exists.
-eppo_retail_price_monthly = AssetSpec(
-    key=bronze_key(eppo.TABLE),
-    group_name=BRONZE,
-    kinds={"dlt", "iceberg"},
-    description=(
-        "EPPO Bangkok retail prices, monthly. Download P09.xls by hand (eppo.go.th blocks "
-        "scripts), then run `python -m ingestion.eppo --file data/eppo/P09.xls`."
-    ),
-)
+@asset(key=bronze_key(eppo.TABLE), group_name=BRONZE, kinds={"dlt", "iceberg"})
+def eppo_retail_price_monthly(lakehouse: Lakehouse) -> MaterializeResult:
+    """EPPO Bangkok retail prices per month, from its open data catalog (ADR-016).
 
-BRONZE_ASSETS = [brent_spot_daily, bot_fx_daily, bangchak_price_snapshot]
+    The file changes about once a month; loading it daily costs one 550 KB download and picks up
+    a new month, or a correction, the day it appears.
+    """
+    payload = eppo.fetch_raw()
+    eppo.load(payload, lakehouse.url())
+    return MaterializeResult(
+        metadata={
+            "latest_month": eppo.latest_month(payload).isoformat(),
+            "file_last_modified": payload["last_modified"] or "",
+            "license": payload["license"] or "",
+        }
+    )
+
+
+BRONZE_ASSETS = [brent_spot_daily, bot_fx_daily, bangchak_price_snapshot, eppo_retail_price_monthly]
 BRONZE_KEYS = [
     bronze_key(table) for table in (brent.TABLE, bot_fx.TABLE, bangchak.TABLE, eppo.TABLE)
 ]

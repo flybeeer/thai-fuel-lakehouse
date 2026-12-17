@@ -15,7 +15,7 @@ were read on 2026-12-17:
   price page also offers a widget for other sites to embed.
 - **EPPO**, [website policy](https://www.eppo.go.th/wp-content/uploads/2026/04/Website-Policy-EPPO.pdf):
   clause 2.2 forbids derived works without the owner's permission, and clause 3.3 forbids access by
-  script. `P09.xls` is downloaded by hand (ADR-005). EPPO also publishes Bangkok retail prices on
+  script. `P09.xls` was downloaded by hand (ADR-005). EPPO also publishes Bangkok retail prices on
   [data.go.th](https://data.go.th/dataset/dataset_11_58) under the
   [DGA Open Government License](https://data.go.th/pages/dga-open-government-license), which lets
   anyone copy, publish and distribute the data, alone or combined with other data, if they name the
@@ -37,13 +37,11 @@ Taking the `pump` page off the site was prepared (PR #18) and not merged.
   and stop exporting the `pump_daily` saved query in `dashboard.yml`, so the prices are not kept in
   the workflow's artifact either. PR #18 holds a ready version.
 - **Keep EPPO and the Bank of Thailand on the site**, with the sources in the footer. The EPPO
-  series on the site is the one EPPO also publishes under the DGA licence; whether the
-  data.go.th file matches `P09.xls` exactly has not been checked.
+  series on the site is the one EPPO also publishes under the DGA licence, and ADR-016 loads it
+  from there.
 
 ## Consequences
 
 - The site carries a known risk from one source, recorded here rather than hidden.
 - The repository also holds `tests/fixtures/bangchak_redacted.json`, a recorded API answer with
   real prices, under the same terms.
-- Still open: compare data.go.th's EPPO retail prices with `P09.xls`, then credit them under the
-  DGA licence.

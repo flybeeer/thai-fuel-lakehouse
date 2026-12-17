@@ -51,8 +51,9 @@ models with `meta.mcp: true` are served to AI assistants. See `mcp_server/README
 
 ## Freshness
 
-`loaded_at_field` is `fetched_at_utc`. Daily sources warn after 2 days and error after 4; EPPO,
-downloaded by hand each month, warns after 45 and errors after 75.
+`loaded_at_field` is `fetched_at_utc`. Daily sources warn after 2 days and error after 4. EPPO is
+also loaded daily but runs two to three months behind, so its freshness counts from the first day
+of its newest month: warn after 130 days, error after 180 (ADR-016).
 
 ## Metrics
 
