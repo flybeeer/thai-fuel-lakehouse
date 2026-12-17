@@ -16,3 +16,4 @@ Each ADR is half a page: context, decision, consequences. Status is one of Propo
 | [010](010-cron-job-org-trigger.md) | cron-job.org starts the workflows instead of GitHub's cron | Accepted |
 | [011](011-semantic-layer-and-dashboard.md) | MetricFlow for metrics, Observable Framework for the dashboard | Accepted |
 | [012](012-mcp-server-governance.md) | Read-only MCP server that only holds what it may show | Accepted |
+| [013](013-dashboard-on-github-pages.md) | The dashboard on GitHub Pages, rebuilt after each daily run | Proposed |
