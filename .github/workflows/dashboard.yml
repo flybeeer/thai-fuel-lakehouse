@@ -1,0 +1,97 @@
+name: dashboard
+
+# Builds the dashboard on the warehouse and deploys it to GitHub Pages (ADR-013): after each
+# successful `daily` run, and when the site or a model changes on main.
+on:
+  workflow_run:
+    workflows: [daily]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/dashboard.yml
+      - dashboard/**
+      - dbt/**
+      - semantic/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer run waits for the current deployment instead of stopping it halfway.
+concurrency:
+  group: dashboard
+  cancel-in-progress: false
+
+jobs:
+  # Only this job can reach Google Cloud. It runs no npm code.
+  metrics:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # OIDC token for workload identity federation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_PIPELINE_SERVICE_ACCOUNT }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --no-dev --group semantic
+      # A failed dbt test stops here, and the last good site stays online.
+      - name: Build and test the models, publish nothing
+        run: uv run --no-sync python -m transform.build --no-publish
+        env:
+          LAKEHOUSE_BUCKET: ${{ vars.LAKEHOUSE_BUCKET }}
+      - run: uv run --no-sync python -m semantic.export
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metrics
+          path: dashboard/src/data/
+          if-no-files-found: error
+          retention-days: 1
+
+  site:
+    needs: metrics
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OBSERVABLE_TELEMETRY_DISABLE: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: metrics
+          path: dashboard/src/data/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm --prefix dashboard ci
+      - run: npm --prefix dashboard run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dashboard/dist
+          retention-days: 1
+
+  deploy:
+    needs: site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write # proves to GitHub Pages where the site was built
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
