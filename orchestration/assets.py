@@ -28,7 +28,6 @@ from transform.publish import Model, publishable_models
 
 BRONZE = "bronze"
 # Windows long enough to refill a few missed days; upserts make the overlap harmless.
-BRENT_PERIOD = "1mo"
 BOT_FX_DAYS = 14
 
 
@@ -46,11 +45,19 @@ def bronze_key(table: str) -> AssetKey:
 
 
 @asset(key=bronze_key(brent.TABLE), group_name=BRONZE, kinds={"dlt", "iceberg"})
-def brent_daily(lakehouse: Lakehouse) -> MaterializeResult:
-    """Brent futures (BZ=F) daily bars from Yahoo Finance, upserted on (symbol, trade_date)."""
-    records = brent.fetch_raw(BRENT_PERIOD)
-    brent.load(records, lakehouse.url())
-    return MaterializeResult(metadata={"records_fetched": len(records)})
+def brent_spot_daily(lakehouse: Lakehouse) -> MaterializeResult:
+    """Europe Brent spot prices from the US EIA, released weekly (ADR-014)."""
+    today = datetime.now(UTC).date()
+    payload = brent.fetch_raw()
+    brent.validate(payload)
+    brent.check_recent(payload, today)
+    brent.load(payload, lakehouse.url(), since=brent.window_start(today))
+    return MaterializeResult(
+        metadata={
+            "released_on": payload["released_on"],
+            "latest_price_date": brent.latest_price_date(payload).isoformat(),
+        }
+    )
 
 
 @asset(key=bronze_key(bot_fx.TABLE), group_name=BRONZE, kinds={"dlt", "iceberg"})
@@ -81,7 +88,7 @@ eppo_retail_price_monthly = AssetSpec(
     ),
 )
 
-BRONZE_ASSETS = [brent_daily, bot_fx_daily, bangchak_price_snapshot]
+BRONZE_ASSETS = [brent_spot_daily, bot_fx_daily, bangchak_price_snapshot]
 BRONZE_KEYS = [
     bronze_key(table) for table in (brent.TABLE, bot_fx.TABLE, bangchak.TABLE, eppo.TABLE)
 ]

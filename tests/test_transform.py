@@ -9,6 +9,7 @@ import json
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+import duckdb
 import pytest
 
 from ingestion import bangchak, bot_fx, brent, eppo
@@ -17,7 +18,7 @@ from streaming.config import AIS_MESSAGES
 from streaming.consume import Batch, create_ais_table
 from streaming.consume import load as load_stream
 from transform.build import BuildFailedError, Paths, check_freshness, run
-from transform.publish import Model, publishable_models
+from transform.publish import Model, publish, publishable_models
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FETCHED_AT = datetime(2026, 12, 13, 0, 0, tzinfo=UTC)
@@ -104,13 +105,32 @@ def test_eppo_units_come_from_the_seed(built):
 
 def test_silver_renames_carry_units(built):
     [row] = [r for r in silver(built, "brent_daily") if r["trade_date"] == date(2026, 11, 12)]
-    assert row["close_usd_per_bbl"] == 95.82
+    assert row["spot_usd_per_bbl"] == 95.42
     assert set(silver(built, "usd_thb_daily")[0]) == {
         "rate_date",
         "thb_per_usd",
         "source_last_updated",
         "fetched_at_utc",
     }
+
+
+def test_publish_survives_changed_columns(tmp_path):
+    # brent_daily lost and gained columns when EIA replaced Yahoo (ADR-014); the published table
+    # already exists with the old ones.
+    warehouse = (tmp_path / "warehouse").as_uri()
+    model = Model("silver", "changed")
+    for version, columns in (
+        ("old", "1 as kept, 2.5 as dropped"),
+        ("new", "3 as kept, 'x' as added"),
+    ):
+        duckdb_file = tmp_path / f"{version}.duckdb"
+        with duckdb.connect(str(duckdb_file)) as con:
+            con.execute(f"create schema silver; create table silver.changed as select {columns}")
+        publish(duckdb_file, warehouse, [model], tmp_path / "dlt" / version)
+
+    [row] = silver(warehouse, "changed")
+    assert (row["kept"], row["added"]) == (3, "x")
+    assert row.get("dropped") is None
 
 
 def test_dim_product_lists_every_seeded_code(built):

@@ -77,7 +77,7 @@ semantic_models:
   # Brent and the exchange rate come from silver: the facts repeat them once per product, which
   # would weight their averages by the number of products on sale.
   - name: brent_prices
-    description: Brent front-month close per trading day.
+    description: Europe Brent spot price (EIA) per trading day.
     model: ref('brent_daily')
     defaults:
       agg_time_dimension: trade_date
@@ -88,9 +88,9 @@ semantic_models:
         type_params:
           time_granularity: day
     measures:
-      - name: brent_close_avg
+      - name: brent_spot_avg
         agg: average
-        expr: close_usd_per_bbl
+        expr: spot_usd_per_bbl
 
   - name: exchange_rates
     description: Bank of Thailand USD/THB reference rate per business day.

@@ -1,5 +1,5 @@
 -- One row per day and Bangchak product: the pump price that day next to the USD/THB rate and
--- the Brent close, both as of the latest value published on or before that day.
+-- the Brent spot price, both as of the latest value published on or before that day.
 --
 -- Days come from the SCD2 intervals. A closed interval runs to the day before the next price;
 -- the latest one stops at last_seen_on, so the table never claims a price nobody has seen.
@@ -34,11 +34,11 @@ select
     fx.rate_date as fx_rate_date,
     fx.thb_per_usd,
     brent.trade_date as brent_trade_date,
-    brent.close_usd_per_bbl as brent_usd_per_bbl,
-    brent.close_usd_per_bbl * fx.thb_per_usd / {{ var('litres_per_barrel') }}
+    brent.spot_usd_per_bbl as brent_usd_per_bbl,
+    brent.spot_usd_per_bbl * fx.thb_per_usd / {{ var('litres_per_barrel') }}
         as brent_thb_per_litre,
     days.price_thb_per_litre
-    - brent.close_usd_per_bbl * fx.thb_per_usd / {{ var('litres_per_barrel') }}
+    - brent.spot_usd_per_bbl * fx.thb_per_usd / {{ var('litres_per_barrel') }}
         as pump_minus_brent_thb_per_litre
 from days
 asof left join {{ ref('usd_thb_daily') }} as fx

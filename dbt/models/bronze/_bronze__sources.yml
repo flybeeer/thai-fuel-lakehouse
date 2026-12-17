@@ -17,8 +17,10 @@ sources:
         warn_after: {count: 2, period: day}
         error_after: {count: 4, period: day}
     tables:
-      - name: brent_daily
-        description: Brent crude futures (BZ=F) daily bars from Yahoo Finance, upserted on (symbol, trade_date).
+      - name: brent_spot_daily
+        description: >
+          Europe Brent spot price per day from the US EIA, released weekly, upserted on
+          (series, price_date). See ADR-014.
       - name: bot_fx_daily
         description: Bank of Thailand USD/THB daily reference rate, upserted on rate_date.
       - name: bangchak_price_snapshot
