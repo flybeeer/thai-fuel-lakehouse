@@ -6,9 +6,10 @@ In November 2026, a litre of Gasohol 95 cost 39.18 baht in Bangkok on average, a
 51% of that. To be able to write that sentence, I built a lakehouse: public data sources, Kafka,
 Apache Iceberg, dbt, a dashboard, and a server that lets an AI assistant query the result.
 
-I work with Azure Databricks. [One sentence on why you wanted to build this outside of it.] I set
-two rules: an open stack, and free tiers only. I built it with Claude Code as my pair programmer,
-and every design choice is written down in the repository.
+I work with Azure Databricks. The platform takes care of storage, scheduling and access control for
+me, and I wanted to understand those parts by putting them together myself. I set two rules: an open
+stack, and free tiers only. I built it with Claude Code as my pair programmer, and every design
+choice is written down in the repository.
 
 This post is about the parts that did not go as planned. [Check that you agree with the lessons
 below; they are drafted from the decision records.]
@@ -105,5 +106,6 @@ number of write and list operations on Cloud Storage, not the amount of data.
 2. The price alert on LINE is built but has not sent a message yet.
 3. [Update this list before publishing.]
 
-The code, the decision records and a way to run it on recorded data without any account are at
-[link to the repository]. Please let me know if you would have done something differently.
+The code, the decision records and a way to run it on recorded data without any account are in
+[the repository](https://github.com/flybeeer/thai-fuel-lakehouse). Please let me know if you would
+have done something differently.
