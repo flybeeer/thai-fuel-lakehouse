@@ -5,7 +5,7 @@ sources, on an open lakehouse built for free tiers: dlt, Kafka, Apache Iceberg o
 Storage, dbt with DuckDB, Dagster, a metrics layer, a dashboard, and an MCP server that lets AI
 assistants query only the data marked for them.
 
-In November 2026, a litre of Gasohol 95 cost 39.18 baht in Bangkok on average. Crude oil was 52%
+In September 2026, a litre of Gasohol 95 cost 39.33 baht in Bangkok on average. Crude oil was 61%
 of that.
 
 **Live dashboard: [flybeeer.github.io/thai-fuel-lakehouse](https://flybeeer.github.io/thai-fuel-lakehouse/)**,

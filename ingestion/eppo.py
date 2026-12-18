@@ -30,7 +30,8 @@ from ingestion.lake import bronze_pipeline, warehouse_url
 
 SOURCE = "eppo"
 TABLE = "eppo_retail_price_monthly"
-CATALOG_API = "https://catalog.eppo.go.th/api/3/action/package_show"
+CATALOG = "https://catalog.eppo.go.th/"
+CATALOG_API = f"{CATALOG}api/3/action/package_show"
 DATASET = "dataset_11_58"
 TIMEOUT = httpx.Timeout(60.0)
 
@@ -213,6 +214,28 @@ def load(
     pipeline = bronze_pipeline("eppo", warehouse, pipelines_dir)
     stamp = fetched_at_utc or datetime.now(UTC)
     return pipeline.run(eppo_retail_price_monthly(payload, stamp))
+
+
+def rows_not_from_catalog(
+    warehouse: str, pipelines_dir: Path | None = None, apply: bool = False
+) -> list[dict[str, Any]]:
+    """Rows of bronze not loaded from the open data catalog; with apply, delete them.
+
+    Before ADR-016, bronze was loaded from P09.xls under EPPO's website policy, which forbids
+    derived works. Months the catalog's file does not cover yet kept those rows; deleting them
+    leaves only data under the open licence the site credits.
+    """
+    from dlt.common.libs.pyiceberg import get_iceberg_tables
+    from pyiceberg.expressions import Not, StartsWith
+
+    pipeline = bronze_pipeline("eppo", warehouse, pipelines_dir)
+    pipeline.sync_destination()
+    table = get_iceberg_tables(pipeline, TABLE)[TABLE]
+    elsewhere = Not(StartsWith("source_file", CATALOG))
+    found = table.scan(row_filter=elsewhere).to_arrow().to_pylist()
+    if apply and found:
+        table.delete(delete_filter=elsewhere)
+    return found
 
 
 def main() -> None:

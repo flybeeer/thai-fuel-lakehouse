@@ -1,6 +1,7 @@
 # ADR-016: EPPO prices from its open data catalog instead of the workbook
 
-Status: Accepted. Supersedes ADR-005.
+Status: Accepted. Supersedes ADR-005. ADR-017 deletes the October and November 2026 rows left from the
+workbook.
 
 ## Context
 
