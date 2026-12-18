@@ -24,6 +24,13 @@ were read on 2026-12-17:
   [API terms](https://portal.api.bot.or.th/terms): a general permission to use, download and copy
   the data; no limit to non-commercial use, no attribution rule. The API terms forbid interfering
   with the service.
+- **Yahoo Finance**, read for ADR-014: "You must not redistribute information displayed on or
+  provided by Yahoo Finance", and automated collection needs permission. Yahoo is not on the site,
+  but Kafka's `market.ticks` still comes from it: each `stream` run, every 4 hours, takes the last
+  one-minute bar of `BZ=F` (Brent futures) and `THB=X` (USD/THB) through `yfinance`, two values a
+  run. The consumer writes them to `bronze/market_ticks` in the private bucket; no dbt model reads
+  that table, so it reaches neither the dashboard nor the MCP server. The tests use made-up
+  prices, not recorded ones.
 
 Taking the `pump` page off the site was prepared (PR #18) and not merged.
 
@@ -39,9 +46,15 @@ Taking the `pump` page off the site was prepared (PR #18) and not merged.
 - **Keep EPPO and the Bank of Thailand on the site**, with the sources in the footer. The EPPO
   series on the site is the one EPPO also publishes under the DGA licence, and ADR-016 loads it
   from there.
+- **Keep Yahoo in `market.ticks`** as a streaming demo, against its terms on automated
+  collection, and never publish its prices: not on the site, not through the MCP server, not as a
+  fixture. EIA and the Bank of Thailand publish daily or weekly, so they cannot stand in for ticks.
+  If Yahoo objects or blocks the requests, drop the topic's Yahoo producer; nothing downstream
+  depends on it.
 
 ## Consequences
 
 - The site carries a known risk from one source, recorded here rather than hidden.
 - The repository also holds `tests/fixtures/bangchak_redacted.json`, a recorded API answer with
   real prices, under the same terms.
+- The repository holds code that collects Yahoo prices, but none of the prices themselves.
