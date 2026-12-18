@@ -1,6 +1,6 @@
 # A fuel price lakehouse on free tiers, and what went wrong on the way
 
-*Draft. Replace the parts in [brackets] before publishing.*
+*Draft.*
 
 In November 2026, a litre of Gasohol 95 cost 39.18 baht in Bangkok on average, and crude oil was
 52% of that. To be able to write that sentence, I built a lakehouse: public data sources, Kafka,
@@ -11,8 +11,7 @@ me, and I wanted to understand those parts by putting them together myself. I se
 stack, and free tiers only. I built it with Claude Code as my pair programmer, and every design
 choice is written down in the repository.
 
-This post is about the parts that did not go as planned. [Check that you agree with the lessons
-below; they are drafted from the decision records.]
+This post is about the parts that did not go as planned.
 
 ## The short version of the design
 
@@ -94,17 +93,36 @@ One classification is less obvious than the others. Ships broadcast their destin
 that the crew types. Anyone with a transmitter can put a sentence in there, and an assistant would
 read it. That column is restricted for what it could say to the assistant, not for what it reveals.
 
+## Reading the terms after the site was public
+
+I put the dashboard on a public site first and read the sources' terms second. That was the wrong
+order.
+
+1. Yahoo Finance, where Brent came from, does not allow redistribution. Brent now comes from the
+   U.S. Energy Information Administration, whose data is in the public domain.
+2. EPPO's website policy does not allow derived works or access by script. The same retail prices
+   are on Thailand's open data portal under a licence that allows reuse with credit. When I compared
+   the two, 10,434 values matched, and the few that did not were wrong in the file I had been using.
+3. Bangchak allows personal, non-commercial use only. I kept its pump prices on the site, wrote
+   down why, and asked Bangchak for permission. If it says no, the page comes down.
+
+Changing a source took a day each, because every source is one module with its own contract test.
+Next time I will read the terms before writing the first loader.
+
 ## What it costs
 
-After three days, the tables hold 6 MB. The scheduled jobs need about 300 minutes of GitHub
+After a week, the tables hold about 9 MB. The scheduled jobs need about 300 minutes of GitHub
 Actions a month. By my estimate everything fits into free allowances; the closest limit is the
 number of write and list operations on Cloud Storage, not the amount of data.
 
 ## What is not finished
 
-1. The AIS ship feed was unreachable when I built the bridge for it, so the tanker tables are empty.
+1. The AIS ship feed has been unreachable since I built the bridge for it, so the tanker tables are
+   empty. I have asked the Norwegian Coastal Administration whether it is still in service.
 2. The price alert on LINE is built but has not sent a message yet.
-3. [Update this list before publishing.]
+3. Bangchak has not answered yet about its pump prices on the site.
+4. EPPO's open data runs two to three months behind, so the latest month on the dashboard is not
+   last month.
 
 The code, the decision records and a way to run it on recorded data without any account are in
 [the repository](https://github.com/flybeeer/thai-fuel-lakehouse). Please let me know if you would
