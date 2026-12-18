@@ -134,9 +134,12 @@ EPPO (Energy Policy and Planning Office, Thailand; retail prices from its open d
 on data.go.th under the DGA Open Government License), Bangchak, Bank of Thailand, and the U.S.
 Energy Information Administration (Europe Brent spot price, public domain). Their reuse terms, and
 why Bangchak's prices are on the dashboard although its terms allow personal use only, are in
-[ADR-015](docs/adr/015-data-terms-on-the-public-site.md). Kafka's market ticks
-come from Yahoo Finance and are not published. The AIS bridge is written for data under the Norwegian licence for Open
-Government data (NLOD) distributed by Kystverket. The data belongs to its sources; check their
+[ADR-015](docs/adr/015-data-terms-on-the-public-site.md). Kafka's `market.ticks` takes the last
+one-minute bar of Brent futures and USD/THB from Yahoo Finance every 4 hours, as a streaming demo.
+Yahoo forbids redistribution, so these prices stay in the private bucket: no model reads them, and
+they are not on the dashboard, served by the MCP server or kept as fixtures. The AIS bridge is
+written for data under the Norwegian licence for Open Government data (NLOD) distributed by
+Kystverket. The data belongs to its sources; check their
 terms before reusing it.
 
 ## License
