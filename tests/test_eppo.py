@@ -123,3 +123,40 @@ def test_load_twice_is_idempotent(payload, tmp_path):
     eppo.load(payload, warehouse, FETCHED_AT, pipelines)
     loaded = read_table_dir(table_dir(warehouse, eppo.TABLE))
     assert len(loaded) == len(records(payload))
+
+
+def workbook_month(payload):
+    """The latest month again, as October 2026 from P09.xls: how bronze looked before ADR-016."""
+    old = copy.deepcopy(payload)
+    lines = old["csv"].splitlines()
+    latest = [line for line in lines[1:] if line.startswith("2026,September,")]
+    old["csv"] = "\n".join(
+        [lines[0], *(line.replace(",September,", ",October,") for line in latest)]
+    )
+    old["resource_url"] = "P09.xls"
+    return old
+
+
+def test_rows_not_from_catalog_are_listed_then_deleted(payload, tmp_path):
+    warehouse = (tmp_path / "warehouse").as_uri()
+    pipelines = tmp_path / "dlt"
+    eppo.load(payload, warehouse, FETCHED_AT, pipelines)
+    eppo.load(workbook_month(payload), warehouse, FETCHED_AT, pipelines)
+    before = read_table_dir(table_dir(warehouse, eppo.TABLE))
+    workbook = [row for row in before if row["source_file"] == "P09.xls"]
+    assert workbook and {row["price_month"] for row in workbook} == {date(2026, 10, 1)}
+
+    listed = eppo.rows_not_from_catalog(warehouse, pipelines)
+    assert len(listed) == len(workbook)
+    assert len(read_table_dir(table_dir(warehouse, eppo.TABLE))) == len(before)
+
+    deleted = eppo.rows_not_from_catalog(warehouse, pipelines, apply=True)
+    after = read_table_dir(table_dir(warehouse, eppo.TABLE))
+    assert len(deleted) == len(workbook)
+    assert len(after) == len(before) - len(workbook)
+    assert all(row["source_file"] == payload["resource_url"] for row in after)
+    assert eppo.rows_not_from_catalog(warehouse, pipelines, apply=True) == []
+
+    # The daily load still writes to the table after the delete.
+    eppo.load(payload, warehouse, FETCHED_AT, pipelines)
+    assert len(read_table_dir(table_dir(warehouse, eppo.TABLE))) == len(after)
