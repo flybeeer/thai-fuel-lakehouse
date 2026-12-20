@@ -27,6 +27,8 @@ sources:
         description: >
           Bangchak pump prices as fetched once a day, upserted on (snapshot_date, product_name).
           The source API is unofficial; ingestion/bangchak.py validates its schema.
+          Rows with backfill_source set come from Bangchak's price history page through the
+          owner's notifier repository, 2026-01-09 to 2026-12-12 (ADR-019).
       - name: eppo_retail_price_monthly
         description: >
           EPPO Bangkok retail prices from its open data catalog, monthly min / weighted

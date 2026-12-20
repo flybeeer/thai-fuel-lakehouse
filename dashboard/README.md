@@ -20,7 +20,7 @@ uv run python -m scripts.sample_dashboard_data
 
 | Path | Contents |
 | --- | --- |
-| `src/index.md` | Front page: Bangchak's pump prices and crude cost every day since 2026-12-13 (ADR-018) |
+| `src/index.md` | Front page: Bangchak's pump prices and crude cost every day since 2026-01-09 (ADR-018, ADR-019) |
 | `src/history.md` | EPPO's monthly retail price and crude cost per product since 2003 |
 | `src/metrics.md` | Metric definitions, from the semantic layer |
 | `src/components/` | Charts and number formats |

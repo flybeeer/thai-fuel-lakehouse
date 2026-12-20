@@ -120,8 +120,9 @@ To run it on your own accounts, copy `.env.example` to `.env` and follow the REA
 
 ## Limits
 
-- Bangchak's API is unofficial and keeps no history. Its prices start on 2026-12-13, and a day
-  without a run is lost.
+- Bangchak's API is unofficial and keeps no history. Fetched prices start on 2026-12-13; earlier
+  days back to 2026-01-09 come from Bangchak's price history page (ADR-019). A day without a run
+  is lost unless that page is read again.
 - "Price minus crude" mixes taxes, the oil fund, refining and retail margins. It is nobody's profit.
 - The AIS feed was unreachable when the bridge was built. Decoding is tested on recorded lines, and
   the tanker tables are empty.
