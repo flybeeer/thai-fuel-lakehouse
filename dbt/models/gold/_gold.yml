@@ -102,6 +102,24 @@ models:
           Pump price minus crude cost per litre. It covers taxes, the oil fund, refining and
           retail margins together, not any one of them.
         data_type: double
+      - name: oil_fund_effective_date
+        config: {meta: {classification: public}}
+        description: Effective date of the OFFO price structure used (ADR-020).
+        data_type: date
+      - name: oil_fund_thb_per_litre
+        config: {meta: {classification: public}}
+        description: >
+          Oil fund levy per litre from OFFO; negative when the fund subsidises the fuel. Null for
+          products OFFO does not list and days before 2026-04-08.
+        data_type: double
+      - name: excise_tax_thb_per_litre
+        config: {meta: {classification: public}}
+        description: Excise tax plus municipal tax per litre from OFFO's price structure.
+        data_type: double
+      - name: vat_thb_per_litre
+        config: {meta: {classification: public}}
+        description: The 7% VAT included in the pump price.
+        data_type: double
 
   - name: fct_retail_price_monthly
     config: {meta: {mcp: true}}

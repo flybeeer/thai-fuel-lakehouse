@@ -6,14 +6,15 @@ Dagster definitions (ADR-002). One asset per Iceberg table:
 | --- | --- | --- |
 | `bronze/brent_spot_daily`, `bronze/bot_fx_daily`, `bronze/bangchak_price_snapshot` | dlt sources in `ingestion/` | daily |
 | `bronze/eppo_retail_price_monthly` | `eppo_retail_price_monthly`, EPPO's open data catalog (ADR-016) | `daily` |
+| `bronze/offo_price_structure` | `offo_price_structure`, OFFO's newest price structure files (ADR-020) | `daily` |
 | `silver/*`, `gold/*` | one multi-asset running `transform.build` (ADR-006) | daily, after bronze |
 | `bronze/market_ticks`, `bronze/pump_price_changed` | `kafka_micro_batch`, the Kafka consumer (ADR-007) | every 4 hours (job `stream`) |
 
-The `bronze_freshness` check runs dbt source freshness on all four bronze tables and fails the
+The `bronze_freshness` check runs dbt source freshness on the batch bronze tables and fails the
 run when one is past its error threshold. It reads `fetched_at_utc` from the data, because each
 GitHub Actions run starts with an empty Dagster instance and remembers nothing.
 
-When EPPO's catalog is down (a network error or a 5xx answer), the EPPO asset logs a warning,
+When EPPO's catalog or OFFO's files are down (a network error or a 5xx answer), the asset logs a warning,
 leaves bronze as it was and lets the run go on; a 4xx answer or a changed file still fails it.
 EPPO's freshness thresholds count from the newest month, so a long outage still fails the run.
 

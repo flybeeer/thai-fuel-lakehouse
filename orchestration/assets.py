@@ -6,6 +6,7 @@ so each table shows up with its own upstream tables.
 """
 
 import tempfile
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -21,8 +22,9 @@ from dagster import (
     multi_asset,
 )
 
-from ingestion import bangchak, bot_fx, brent, eppo
+from ingestion import bangchak, bot_fx, brent, eppo, offo
 from ingestion.lake import warehouse_url
+from ingestion.outage import is_outage
 from streaming.consume import TABLES, connect, run_until_idle
 from transform.build import Paths, parse, run
 from transform.publish import Model, publishable_models
@@ -78,6 +80,23 @@ def bangchak_price_snapshot(lakehouse: Lakehouse) -> MaterializeResult:
     return MaterializeResult(metadata={"products": len(bangchak.unpack(payload)[1])})
 
 
+def fetched_unless_down(
+    context: AssetExecutionContext, site: str, fetch: Callable[[], Any]
+) -> Any | None:
+    """What ``fetch`` returns, or None with a warning when the site is down (5xx, no answer).
+
+    For sources that change slowly: bronze keeps what it has and the run goes on to silver and
+    gold. Their freshness thresholds still fail the run if an outage lasts.
+    """
+    try:
+        return fetch()
+    except httpx.HTTPError as error:
+        if not is_outage(error):
+            raise
+        context.log.warning(f"{site} unavailable, bronze left as it was: {error}")
+        return None
+
+
 @asset(key=bronze_key(eppo.TABLE), group_name=BRONZE, kinds={"dlt", "iceberg"})
 def eppo_retail_price_monthly(
     context: AssetExecutionContext, lakehouse: Lakehouse
@@ -91,13 +110,9 @@ def eppo_retail_price_monthly(
     that is already 2-3 months behind should not hold back the daily sources, silver and gold.
     The freshness check still fails the run if the outage outlasts its error threshold.
     """
-    try:
-        payload = eppo.fetch_raw()
-    except httpx.HTTPError as error:
-        if not eppo.is_outage(error):
-            raise
-        context.log.warning(f"EPPO catalog unavailable, bronze left as it was: {error}")
-        return MaterializeResult(metadata={"skipped": f"catalog unavailable: {error}"})
+    payload = fetched_unless_down(context, "EPPO catalog", eppo.fetch_raw)
+    if payload is None:
+        return MaterializeResult(metadata={"skipped": "EPPO catalog unavailable"})
     eppo.load(payload, lakehouse.url())
     return MaterializeResult(
         metadata={
@@ -108,9 +123,38 @@ def eppo_retail_price_monthly(
     )
 
 
-BRONZE_ASSETS = [brent_spot_daily, bot_fx_daily, bangchak_price_snapshot, eppo_retail_price_monthly]
+@asset(key=bronze_key(offo.TABLE), group_name=BRONZE, kinds={"dlt", "iceberg"})
+def offo_price_structure(context: AssetExecutionContext, lakehouse: Lakehouse) -> MaterializeResult:
+    """OFFO's price structure per fuel, with the oil fund rate, from its newest files (ADR-020).
+
+    OFFO adds a file each time the oil fund committee changes its rates; the catalog copies it
+    weeks later. Reading the newest ten files daily picks up new ones and late corrections.
+    """
+    payload = fetched_unless_down(
+        context, "OFFO's files on the Government Data Catalog", offo.fetch_raw
+    )
+    if payload is None:
+        return MaterializeResult(metadata={"skipped": "OFFO's files unavailable"})
+    offo.load(payload, lakehouse.url())
+    return MaterializeResult(
+        metadata={
+            "files_read": len(payload["files"]),
+            "latest_announcement": offo.latest_date(payload).isoformat(),
+            "license": payload["license"] or "",
+        }
+    )
+
+
+BRONZE_ASSETS = [
+    brent_spot_daily,
+    bot_fx_daily,
+    bangchak_price_snapshot,
+    eppo_retail_price_monthly,
+    offo_price_structure,
+]
 BRONZE_KEYS = [
-    bronze_key(table) for table in (brent.TABLE, bot_fx.TABLE, bangchak.TABLE, eppo.TABLE)
+    bronze_key(table)
+    for table in (brent.TABLE, bot_fx.TABLE, bangchak.TABLE, eppo.TABLE, offo.TABLE)
 ]
 
 

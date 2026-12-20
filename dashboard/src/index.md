@@ -7,7 +7,7 @@ title: Today
 What a litre costs at Bangchak today, and how much of that is crude oil. For the average across all brands since 2003, see the [monthly history](./history).
 
 ```js
-import {colors, legend, priceVersusCrude, pumpBars, tile} from "./components/charts.js";
+import {colors, fundRate, legend, priceVersusCrude, pumpBars, tile} from "./components/charts.js";
 import {baht, day, month, percent, signedPercent} from "./components/format.js";
 
 const pump = await FileAttachment("data/pump_daily.csv").csv({typed: true});
@@ -42,6 +42,7 @@ const product = view(
 const rows = byProduct.get(product);
 const latest = rows.at(-1);
 const first = rows[0];
+const fundRows = rows.filter((row) => row.pump_oil_fund_thb_per_litre != null);
 ```
 
 <div class="grid grid-cols-4">
@@ -53,8 +54,8 @@ const first = rows[0];
 
 <div class="card">
   <h2>Every product on ${day(latestDay)}</h2>
-  <h3>THB per litre. Crude cost is the latest Brent spot price in baht, up to about a week old; the rest covers taxes, the oil fund, refining and retail margins.</h3>
-  ${legend([["Crude cost (Brent)", colors.crude], ["Everything else", colors.rest]])}
+  <h3>THB per litre. Crude cost is the latest Brent spot price in baht, up to about a week old. Taxes are excise and municipal tax from the oil fund office's price structure plus the 7% VAT; the oil fund is its levy per litre, and a dashed end past the price is what the fund pays where it subsidises the fuel. Everything else is refining, marketing margins and the conservation fund. Premium 98 and premium diesel are not in the price structure, so they show crude and the rest only.</h3>
+  ${legend([["Crude cost (Brent)", colors.crude], ["Taxes", colors.taxes], ["Oil fund", colors.fund], ["Everything else", colors.rest]])}
   ${resize((width) => pumpBars(today, {width}))}
 </div>
 
@@ -65,18 +66,26 @@ const first = rows[0];
   ${resize((width) => priceVersusCrude(rows, {width, x: "metric_time__day", price, crude: "crude_cost_thb_per_litre", margin: "pump_margin_over_crude_thb_per_litre", when: day, priceLabel: "Pump price", xTicks: rows.length > 60 ? "month" : "day"}))}
 </div>
 
+<div class="card">
+  <h2>${product}: oil fund levy per litre</h2>
+  <h3>${fundRows.length ? `THB per litre under the price structure in force each day since ${day(fundRows[0].metric_time__day)}. Below zero, the fund pays a subsidy. Source: Office of the Oil Fuel Fund (OFFO), whose open files reach the data catalog a few weeks late, so the latest days carry its latest published rate.` : "The oil fund office's price structure does not list this product."}</h3>
+  ${fundRows.length ? resize((width) => fundRate(rows, {width})) : ""}
+</div>
+
 ## Every day so far
 
 ```js
 Inputs.table(
   d3.sort(withCrude, (row) => -row.metric_time__day, (row) => row[name]),
   {
-    columns: ["metric_time__day", name, price, "crude_cost_thb_per_litre", "pump_margin_over_crude_thb_per_litre", "crude_share"],
+    columns: ["metric_time__day", name, price, "crude_cost_thb_per_litre", "pump_taxes_thb_per_litre", "pump_oil_fund_thb_per_litre", "pump_margin_over_crude_thb_per_litre", "crude_share"],
     header: {
       metric_time__day: "Day",
       [name]: "Product",
       [price]: "Pump price",
       crude_cost_thb_per_litre: "Crude cost",
+      pump_taxes_thb_per_litre: "Taxes",
+      pump_oil_fund_thb_per_litre: "Oil fund",
       pump_margin_over_crude_thb_per_litre: "Price minus crude",
       crude_share: "Crude share"
     },
@@ -84,6 +93,8 @@ Inputs.table(
       metric_time__day: day,
       [price]: baht,
       crude_cost_thb_per_litre: baht,
+      pump_taxes_thb_per_litre: baht,
+      pump_oil_fund_thb_per_litre: baht,
       pump_margin_over_crude_thb_per_litre: baht,
       crude_share: percent
     },

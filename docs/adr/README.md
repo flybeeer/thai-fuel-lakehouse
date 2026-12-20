@@ -23,3 +23,4 @@ Each ADR is half a page: context, decision, consequences. Status is one of Propo
 | [017](017-eppo-only-from-the-open-data-file.md) | EPPO bronze holds only the open data file | Accepted |
 | [018](018-bangchak-on-the-front-page.md) | Bangchak's daily prices on the dashboard's front page | Accepted |
 | [019](019-bangchak-backfill-from-price-history.md) | Bangchak prices before collection, from its price history page | Accepted |
+| [020](020-oil-fund-rates-from-offo.md) | Oil fund rates and taxes per fuel from OFFO's open price structure files | Accepted |

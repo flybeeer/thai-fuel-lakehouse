@@ -1,0 +1,29 @@
+{
+  "source": "offo",
+  "fetched_at_utc": "2026-12-20T15:00:00+00:00",
+  "request": "gdcatalog.go.th gdpublish-oil-fund-rate, 3 of 144 files (Open Data Common)",
+  "payload": {
+    "dataset": "gdpublish-oil-fund-rate",
+    "license": "Open Data Common",
+    "files": [
+      {
+        "name": "โครงสร้างราคาน้ำมัน หลังคณะกรรมการบริหารกองทุนน้ำมันเชื้อเพลิง (กบน.) ปรับอัตรากองทุนน้ำมันฯ วันพฤหัสบดีที่ 14 พฤษภาคม 2569",
+        "url": "https://www.offo.or.th/sites/default/files/files/price-structure-adlusted/%E0%B8%AD%E0%B8%B1%E0%B8%95%E0%B8%A3%E0%B8%B2%E0%B9%80%E0%B8%87%E0%B8%B4%E0%B8%99%E0%B8%81%E0%B8%AD%E0%B8%87%E0%B8%97%E0%B8%B8%E0%B8%99%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%A1%E0%B8%B1%E0%B8%99%E0%B8%AF%20%E0%B8%95%E0%B8%B2%E0%B8%A1%E0%B9%82%E0%B8%84%E0%B8%A3%E0%B8%87%E0%B8%AA%E0%B8%A3%E0%B9%89%E0%B8%B2%E0%B8%87%E0%B8%A3%E0%B8%B2%E0%B8%84%E0%B8%B2-15%E0%B8%9E%E0%B8%A4%E0%B8%A9%E0%B8%A0%E0%B8%B2%E0%B8%84%E0%B8%A12569%28%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%81%E0%B8%B2%E0%B8%A814%E0%B8%9E.%E0%B8%84.%29.xlsx",
+        "created": "2026-06-02T06:30:57.321034",
+        "fixture": "offo/020.xlsx"
+      },
+      {
+        "name": "โครงสร้างราคาน้ำมัน หลังคณะกรรมการบริหารกองทุนน้ำมันเชื้อเพลิง (กบน.) ปรับอัตรากองทุนน้ำมันฯ วันจันทร์, 15 มิถุนายน 2569",
+        "url": "https://www.offo.or.th/sites/default/files/files/price-structure-adlusted/%E0%B8%AD%E0%B8%B1%E0%B8%95%E0%B8%A3%E0%B8%B2%E0%B9%80%E0%B8%87%E0%B8%B4%E0%B8%99%E0%B8%81%E0%B8%AD%E0%B8%87%E0%B8%97%E0%B8%B8%E0%B8%99%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%A1%E0%B8%B1%E0%B8%99%E0%B8%AF%20%E0%B8%95%E0%B8%B2%E0%B8%A1%E0%B9%82%E0%B8%84%E0%B8%A3%E0%B8%87%E0%B8%AA%E0%B8%A3%E0%B9%89%E0%B8%B2%E0%B8%87%E0%B8%A3%E0%B8%B2%E0%B8%84%E0%B8%B2%20%E0%B8%93-16%E0%B8%A1%E0%B8%B4%E0%B8%96%E0%B8%B8%E0%B8%99%E0%B8%B2%E0%B8%A2%E0%B8%9969%20%28%E0%B8%9B%E0%B8%A3%E0%B8%81%E0%B8%B2%E0%B8%A815%E0%B8%A1%E0%B8%B4.%E0%B8%A2.%29.xlsx",
+        "created": "2026-07-01T11:08:27.730255",
+        "fixture": "offo/040.xlsx"
+      },
+      {
+        "name": "โครงสร้างราคาน้ำมัน หลังคณะกรรมการบริหารกองทุนน้ำมันเชื้อเพลิง (กบน.) ปรับอัตรากองทุนน้ำมันฯ วันศุกร์ที่, 27 พฤศจิกายน 2569",
+        "url": "https://www.offo.or.th/sites/default/files/files/price-structure-adlusted/%E0%B8%AD%E0%B8%B1%E0%B8%95%E0%B8%A3%E0%B8%B2%E0%B9%80%E0%B8%87%E0%B8%B4%E0%B8%99%E0%B8%81%E0%B8%AD%E0%B8%87%E0%B8%97%E0%B8%B8%E0%B8%99%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%A1%E0%B8%B1%E0%B8%99%E0%B8%AF%20%E0%B8%95%E0%B8%B2%E0%B8%A1%E0%B9%82%E0%B8%84%E0%B8%A3%E0%B8%87%E0%B8%AA%E0%B8%A3%E0%B9%89%E0%B8%B2%E0%B8%87%E0%B8%A3%E0%B8%B2%E0%B8%84%E0%B8%B2%20%E0%B8%93-29%E0%B8%9E%E0%B8%A4%E0%B8%A8%E0%B8%88%E0%B8%B4%E0%B8%81%E0%B8%B2%E0%B8%A2%E0%B8%9969%20%28%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%81%E0%B8%B2%E0%B8%A827%E0%B8%9E.%E0%B8%A2.%29.xlsx",
+        "created": "2026-11-27T13:16:30.021590",
+        "fixture": "offo/143.xlsx"
+      }
+    ]
+  }
+}

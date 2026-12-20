@@ -23,6 +23,7 @@ flowchart LR
     eia[US EIA: Brent]
     yahoo[Yahoo Finance: market ticks]
     eppo[EPPO monthly prices since 2003]
+    offo[OFFO oil fund rates]
     ais[AIS ship positions, Norway]
   end
 
@@ -37,7 +38,7 @@ flowchart LR
     gold[(gold)]
   end
 
-  bangchak & bot & eia & eppo -->|dlt| bronze
+  bangchak & bot & eia & eppo & offo -->|dlt| bronze
   bangchak & yahoo -->|producers| topics
   ais -.->|bridge, not deployed| topics
   topics -->|micro-batch consumer| bronze
@@ -128,11 +129,15 @@ To run it on your own accounts, copy `.env.example` to `.env` and follow the REA
   the tanker tables are empty.
 - The LINE alert has only run without sending.
 - EPPO's open data file runs two to three months behind, so the latest month is not the last one.
+- OFFO's price structure files reach the data catalog a few weeks late and start on 2026-04-08, so
+  the oil fund split is missing before that and uses the latest published rate after it (ADR-020).
 
 ## Data sources
 
 EPPO (Energy Policy and Planning Office, Thailand; retail prices from its open data catalog, listed
-on data.go.th under the DGA Open Government License), Bangchak, Bank of Thailand, and the U.S.
+on data.go.th under the DGA Open Government License), the Office of the Oil Fuel Fund (oil fund
+rates and taxes per fuel from the Government Data Catalog, Open Data Common), Bangchak, Bank of
+Thailand, and the U.S.
 Energy Information Administration (Europe Brent spot price, public domain). Their reuse terms, and
 why Bangchak's prices are on the dashboard although its terms allow personal use only, are in
 [ADR-015](docs/adr/015-data-terms-on-the-public-site.md). Kafka's `market.ticks` takes the last

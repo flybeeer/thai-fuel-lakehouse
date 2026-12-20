@@ -34,11 +34,13 @@ create table gold.fct_retail_price_monthly as from (values
 ) t(price_month, product_code, unit, retail_wavg_thb, brent_thb_per_litre_avg,
     retail_minus_brent_thb_per_litre);
 -- The second product has no mapping to a product_code yet.
+-- OFFO lists no structure for the unmapped product, so it has no oil fund or excise.
 create table gold.fct_pump_price_daily as from (values
-    (date '2008-07-01', 'diesel_b7', 'Hi Diesel S', 38.0, 20.0),
-    (date '2008-07-01', null, 'New Fuel', 50.0, 32.0)
+    (date '2008-07-01', 'diesel_b7', 'Hi Diesel S', 38.0, 20.0, -0.92, 7.612, 2.486),
+    (date '2008-07-01', null, 'New Fuel', 50.0, 32.0, null, null, 3.271)
 ) t(price_date, product_code, bangchak_product_name, pump_price_thb_per_litre,
-    pump_minus_brent_thb_per_litre);
+    pump_minus_brent_thb_per_litre, oil_fund_thb_per_litre, excise_tax_thb_per_litre,
+    vat_thb_per_litre);
 create table gold.zone_event as from (values
     (timestamptz '2008-07-01 01:00:00+00', 'mongstad', 'enter'),
     (timestamptz '2008-07-01 09:00:00+00', 'mongstad', 'exit')
@@ -141,3 +143,13 @@ def test_an_empty_result_stops_the_export(paths, tmp_path):
         con.execute("delete from silver.brent_daily; delete from silver.usd_thb_daily")
     with pytest.raises(EmptyExportError, match="market_monthly"):
         export(empty, tmp_path / "out")
+
+
+def test_pump_taxes_add_excise_and_vat_and_keep_a_subsidy_negative(exported):
+    _, out = exported
+    rows = {row["pump_price__bangchak_product_name"]: row for row in read(out / "pump_daily.csv")}
+    diesel = rows["Hi Diesel S"]
+    assert float(diesel["pump_oil_fund_thb_per_litre"]) == pytest.approx(-0.92)
+    assert float(diesel["pump_taxes_thb_per_litre"]) == pytest.approx(7.612 + 2.486)
+    assert rows["New Fuel"]["pump_oil_fund_thb_per_litre"] == ""
+    assert rows["New Fuel"]["pump_taxes_thb_per_litre"] == ""

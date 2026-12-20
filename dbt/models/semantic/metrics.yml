@@ -78,6 +78,24 @@ metrics:
     type_params:
       measure: pump_margin_over_crude_avg
 
+  - name: pump_oil_fund_thb_per_litre
+    label: Oil fund levy (THB/litre)
+    description: >
+      Paid into the oil fund per litre under OFFO's price structure in force that day; negative
+      when the fund subsidises the fuel. Empty for products OFFO does not list.
+    type: simple
+    type_params:
+      measure: pump_oil_fund_avg
+
+  - name: pump_taxes_thb_per_litre
+    label: Taxes in the pump price (THB/litre)
+    description: >
+      Excise and municipal tax from OFFO's price structure plus the 7% VAT included in the pump
+      price. Empty for products OFFO does not list.
+    type: simple
+    type_params:
+      measure: pump_taxes_avg
+
   - name: brent_usd_per_bbl
     label: Brent (USD/barrel)
     description: Average Europe Brent spot price (EIA) over trading days.
