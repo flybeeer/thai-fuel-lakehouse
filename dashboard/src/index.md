@@ -46,7 +46,7 @@ const first = rows[0];
 
 <div class="grid grid-cols-4">
   ${tile("Pump price, THB per litre", baht(latest[price]), day(latest.metric_time__day))}
-  ${tile("Change since collection began", signedPercent(latest[price] / first[price] - 1), `against ${day(first.metric_time__day)}`)}
+  ${tile("Change over the period", signedPercent(latest[price] / first[price] - 1), `against ${day(first.metric_time__day)}`)}
   ${tile("Crude share of the price", percent(latest.crude_share), "latest Brent in baht ÷ pump price")}
   ${tile("Brent, USD per barrel", baht(latestMarket?.brent_usd_per_bbl), `average for ${month(latestMarket.metric_time__month)} so far`)}
 </div>
@@ -60,9 +60,9 @@ const first = rows[0];
 
 <div class="card">
   <h2>${product}: pump price and crude cost</h2>
-  <h3>Each day since ${day(firstDay)}, THB per litre. Bangchak's prices cannot be fetched for past days, so the history starts on the first day of collection.</h3>
+  <h3>Each day since ${day(firstDay)}, THB per litre. Days before 13 Dec 2026 come from Bangchak's price history page; later days are fetched daily.</h3>
   ${legend([["Pump price", colors.price], ["Crude cost (Brent)", colors.crude]])}
-  ${resize((width) => priceVersusCrude(rows, {width, x: "metric_time__day", price, crude: "crude_cost_thb_per_litre", margin: "pump_margin_over_crude_thb_per_litre", when: day, priceLabel: "Pump price", xTicks: "day"}))}
+  ${resize((width) => priceVersusCrude(rows, {width, x: "metric_time__day", price, crude: "crude_cost_thb_per_litre", margin: "pump_margin_over_crude_thb_per_litre", when: day, priceLabel: "Pump price", xTicks: rows.length > 60 ? "month" : "day"}))}
 </div>
 
 ## Every day so far

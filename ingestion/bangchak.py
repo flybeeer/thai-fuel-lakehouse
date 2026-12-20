@@ -49,6 +49,8 @@ COLUMNS: dict[str, dict[str, Any]] = {
     "oil_price_id": {"data_type": "bigint"},
     "effective_note": {"data_type": "text"},
     "fetched_at_utc": {"data_type": "timestamp", "nullable": False},
+    # Set only on rows loaded from Bangchak's price history page (ADR-019); null when fetched.
+    "backfill_source": {"data_type": "text"},
 }
 
 

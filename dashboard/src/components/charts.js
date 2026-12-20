@@ -20,11 +20,13 @@ export function legend(items) {
 
 export const colors = {price: PRICE, crude: CRUDE, rest: REST, neutral: NEUTRAL};
 
-// xTicks: "day" keeps a daily chart of a few days from ticking every 12 hours.
+// xTicks: "day" keeps a daily chart of a few days from ticking every 12 hours; "month" suits
+// a daily chart of a year.
+const TICK_FORMATS = {day: "%-d %b", month: "%b %Y"};
 const axes = (label, xTicks) => [
   Plot.gridY({stroke: "var(--theme-foreground-faintest)", strokeOpacity: 1}),
   Plot.axisY({label, tickSize: 0}),
-  Plot.axisX({label: null, tickSize: 0, ...(xTicks ? {ticks: xTicks, tickFormat: "%-d %b"} : {})})
+  Plot.axisX({label: null, tickSize: 0, ...(xTicks ? {ticks: xTicks, tickFormat: TICK_FORMATS[xTicks]} : {})})
 ];
 
 const pointer = (data, x, y, title) => [

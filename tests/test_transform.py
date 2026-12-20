@@ -313,3 +313,54 @@ def test_zone_events_mark_each_crossing_once(tmp_path):
     ship = gold(warehouse, "dim_vessel", "mmsi")[0]
     assert ship["ship_name"] == "TEST TANKER"
     assert ship["last_seen_at"] - ship["first_seen_at"] == timedelta(minutes=50)
+
+
+def test_backfilled_days_lead_into_the_fetched_snapshots(tmp_path):
+    # ADR-019: rows from Bangchak's price history page sit before the first fetch; a price that
+    # carries on into the first fetch stays one interval.
+    from ingestion import bangchak_backfill
+
+    warehouse = (tmp_path / "warehouse").as_uri()
+    pipelines = tmp_path / "dlt"
+    load_bronze(warehouse, pipelines)
+    first = bangchak.to_bronze(payload("bangchak_redacted.json"), FETCHED_AT)[0]
+    product, fetched_price = first["product_name"], first["price_today_thb"]
+    source = f"{bangchak_backfill.PAGE} via thai-gas-price-notify@0123456789ab"
+    rows = [
+        {
+            "snapshot_date": day,
+            "product_name": product,
+            "price_yesterday_thb": None,
+            "price_today_thb": price,
+            "price_tomorrow_thb": None,
+            "announced_at_utc": None,
+            "oil_price_id": None,
+            "effective_note": None,
+            "fetched_at_utc": datetime(2026, 12, 12, tzinfo=UTC),
+            "backfill_source": source,
+        }
+        for day, price in [
+            (date(2026, 12, 9), 30.0),
+            (date(2026, 12, 11), fetched_price),
+            (date(2026, 12, 12), fetched_price),
+        ]
+    ]
+    bangchak_backfill.load(rows, warehouse, pipelines)
+
+    run(warehouse, Paths.under(tmp_path / "dbt"), pipelines_dir=pipelines)
+
+    history = [
+        (row["price_thb_per_litre"], row["valid_from"], row["valid_to"], row["last_seen_on"])
+        for row in silver(warehouse, "bangchak_pump_price_history", "valid_from")
+        if row["product_name"] == product
+    ]
+    assert history == [
+        (30.0, date(2026, 12, 9), date(2026, 12, 11), date(2026, 12, 9)),
+        (fetched_price, date(2026, 12, 11), None, date(2026, 12, 13)),
+    ]
+    daily = [
+        row["price_date"]
+        for row in gold(warehouse, "fct_pump_price_daily", "price_date")
+        if row["bangchak_product_name"] == product
+    ]
+    assert daily == [date(2026, 12, d) for d in range(9, 14)]

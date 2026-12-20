@@ -116,6 +116,7 @@ models:
       Type 2 history of Bangchak pump prices in THB per litre. A row covers
       [valid_from, valid_to); valid_to is null for the latest known price. Derived from the
       daily snapshots in bronze, so valid_from is the first fetch day that showed the price.
+      Days from 2026-01-09 to 2026-12-12 come from Bangchak's price history page (ADR-019).
     data_tests:
       - unique_key:
           arguments:

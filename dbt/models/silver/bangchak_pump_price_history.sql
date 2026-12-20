@@ -3,8 +3,10 @@
 --
 -- valid_from is the first fetch day that showed the price, so it is only as precise as the
 -- fetch schedule. last_seen_on is the last fetch day that still showed it: after that day the
--- price is only assumed. PriceYesterday/PriceTomorrow are not used: "yesterday" is the price
--- before the last announcement, not the price on the previous calendar day.
+-- price is only assumed. Days before 2026-12-13 come from Bangchak's price history page
+-- (ADR-019), one row per day like a fetch, so they need no separate handling.
+-- PriceYesterday/PriceTomorrow are not used: "yesterday" is the price before the last
+-- announcement, not the price on the previous calendar day.
 with observed as (
     select
         product_name,
