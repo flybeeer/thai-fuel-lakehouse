@@ -39,6 +39,26 @@ seeds:
                 to: ref('products')
                 field: product_code
 
+  - name: offo_fuels
+    description: >
+      OFFO's fuel names in its price structure files mapped to product_code (ADR-020). OFFO's
+      "H-DIESEL B 20" row is an old structure every file still carries; it is left out.
+    config:
+      column_types:
+        offo_fuel: varchar
+        product_code: varchar
+    columns:
+      - name: offo_fuel
+        data_tests: [unique, not_null]
+      - name: product_code
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('products')
+                field: product_code
+
   - name: oil_terminals
     description: >
       Norwegian oil and gas terminals with the radius that counts as being there. Coordinates

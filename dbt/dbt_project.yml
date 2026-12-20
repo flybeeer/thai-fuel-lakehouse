@@ -33,3 +33,5 @@ models:
 vars:
   # One US oil barrel, used to put Brent on the same per-litre basis as pump prices.
   litres_per_barrel: 158.987294928
+  # Thai VAT, included in pump prices.
+  vat_rate: 0.07

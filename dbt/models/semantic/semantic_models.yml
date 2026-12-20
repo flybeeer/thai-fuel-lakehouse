@@ -66,6 +66,11 @@ semantic_models:
           time_granularity: day
       - name: bangchak_product_name
         type: categorical
+      # Text, so it travels as one more column of the daily rows: it is fixed per day and
+      # product, and a time dimension would be read as a second time axis.
+      - name: oil_fund_effective_date
+        type: categorical
+        expr: cast(oil_fund_effective_date as varchar)
     measures:
       - name: pump_price_avg
         agg: average
@@ -73,6 +78,13 @@ semantic_models:
       - name: pump_margin_over_crude_avg
         agg: average
         expr: pump_minus_brent_thb_per_litre
+      - name: pump_oil_fund_avg
+        agg: average
+        expr: oil_fund_thb_per_litre
+      - name: pump_taxes_avg
+        agg: average
+        # Null where OFFO lists no excise for the product, rather than VAT alone.
+        expr: excise_tax_thb_per_litre + vat_thb_per_litre
 
   # Brent and the exchange rate come from silver: the facts repeat them once per product, which
   # would weight their averages by the number of products on sale.

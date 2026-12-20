@@ -12,11 +12,12 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from ingestion import bangchak, bot_fx, brent, eppo
+from ingestion import bangchak, bot_fx, brent, eppo, offo
 from ingestion.lake import read_table_dir, table_dir
 from streaming.config import AIS_MESSAGES
 from streaming.consume import Batch, create_ais_table
 from streaming.consume import load as load_stream
+from tests.test_offo import fixture_payload as offo_fixture_payload
 from transform.build import BuildFailedError, Paths, check_freshness, run
 from transform.publish import Model, publish, publishable_models
 
@@ -35,6 +36,7 @@ def load_bronze(warehouse, pipelines, bot_payload=None, fetched_at=FETCHED_AT):
     bot_fx.load(bot_payload or payload("bot_fx.json"), warehouse, fetched_at, pipelines)
     bangchak.load(payload("bangchak_redacted.json"), warehouse, fetched_at, pipelines)
     eppo.load(payload("eppo.json"), warehouse, fetched_at, pipelines)
+    offo.load(offo_fixture_payload(), warehouse, fetched_at, pipelines)
     # No AIS message has arrived yet: the models must build on the empty table.
     create_ais_table(warehouse, pipelines)
 
@@ -364,3 +366,29 @@ def test_backfilled_days_lead_into_the_fetched_snapshots(tmp_path):
         if row["bangchak_product_name"] == product
     ]
     assert daily == [date(2026, 12, d) for d in range(9, 14)]
+
+
+def test_pump_prices_carry_the_oil_fund_rate_in_force(built):
+    # ADR-020: the 2026-12-13 fixture day takes OFFO's structure in force from 2026-11-26.
+    rows = {row["bangchak_product_name"]: row for row in gold(built, "fct_pump_price_daily")}
+    gasohol = rows["Gasohol 95 S EVO"]
+    assert gasohol["oil_fund_effective_date"] == date(2026, 11, 26)
+    assert gasohol["oil_fund_thb_per_litre"] == pytest.approx(3.43)
+    assert gasohol["excise_tax_thb_per_litre"] == pytest.approx(6.75 + 0.675)
+    assert gasohol["vat_thb_per_litre"] == pytest.approx(
+        gasohol["pump_price_thb_per_litre"] * 7 / 107
+    )
+    # A subsidy stays negative; a product OFFO does not list has no fund or excise.
+    assert rows["Hi Diesel S"]["oil_fund_thb_per_litre"] == pytest.approx(-0.92)
+    assert rows["Hi Premium 98 Plus"]["oil_fund_thb_per_litre"] is None
+    assert rows["Hi Premium 98 Plus"]["excise_tax_thb_per_litre"] is None
+
+
+def test_oil_fund_rate_leaves_out_the_stale_b20_row_and_skipped_footnotes(built):
+    rows = silver(built, "oil_fund_rate", "valid_from")
+    b20 = [row["oil_fund_thb_per_litre"] for row in rows if row["product_code"] == "diesel_b20"]
+    assert 0.87 not in b20  # "H-DIESEL B 20", the March 2025 structure every file repeats
+    gasohol_91 = [row["valid_from"] for row in rows if row["product_code"] == "gasohol_91_e10"]
+    assert date(2026, 5, 15) not in gasohol_91  # footnoted "2.39*" on that day
+    latest = [row for row in rows if row["valid_to"] is None]
+    assert {row["valid_from"] for row in latest} == {date(2026, 11, 26)}

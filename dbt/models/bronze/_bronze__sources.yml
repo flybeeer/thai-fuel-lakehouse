@@ -40,6 +40,17 @@ sources:
           freshness:
             warn_after: {count: 130, period: day}
             error_after: {count: 180, period: day}
+      - name: offo_price_structure
+        description: >
+          OFFO's price structure in baht per litre per fuel, one row per effective date and
+          fuel, from the Government Data Catalog, upserted on (effective_date, fuel). See ADR-020.
+        config:
+          # fetched_at_utc is when a new file was first loaded. OFFO changes rates several times
+          # a week, so two weeks without a new file is worth a warning; but the gap is the
+          # catalog's (none from 2026-11-27 to at least 2026-12-20), so it never fails the run.
+          freshness:
+            warn_after: {count: 14, period: day}
+            error_after: null
       - name: ais_tanker_position
         description: >
           Tanker positions near Norwegian terminals, from Kystverket's open AIS feed through

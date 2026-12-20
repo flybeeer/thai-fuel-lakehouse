@@ -4,11 +4,15 @@
 @import url("observablehq:theme-alt.css");
 @import url("observablehq:theme-wide.css");
 
-/* One colour per thing on every page: the price people pay, crude oil, and what lies between. */
+/* One colour per thing on every page: the price people pay, crude oil, taxes, the oil fund, and
+   what lies between. Taxes and the oil fund take palette slots 7 and 4 (violet, yellow); the
+   bar order crude, taxes, fund, rest passes the colour-vision checks in both modes. */
 :root {
   --series-price: #257de0;
   --series-crude: #f47230;
   --series-rest: #00b894;
+  --series-taxes: #6a4ce2;
+  --series-fund: #f2a600;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -16,6 +20,8 @@
     --series-price: #338ced;
     --series-crude: #e76624;
     --series-rest: #00a888;
+    --series-taxes: #9887ef;
+    --series-fund: #d28e05;
   }
 }
 

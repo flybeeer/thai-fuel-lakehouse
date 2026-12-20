@@ -9,7 +9,8 @@ import pytest
 import yaml
 from dagster import AssetCheckSeverity, AssetKey, AssetSpec, materialize
 
-from ingestion import bangchak, bot_fx, brent, eppo
+from ingestion import bangchak, bot_fx, brent, eppo, offo
+from ingestion.outage import is_outage
 from orchestration.assets import (
     Lakehouse,
     build_transform_asset,
@@ -18,6 +19,7 @@ from orchestration.assets import (
 )
 from orchestration.checks import freshness_results, source_key, stale
 from streaming.consume import create_ais_table
+from tests.test_offo import fixture_payload as offo_fixture_payload
 from transform.build import DBT_DIR, Paths, parse
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -42,8 +44,10 @@ def test_lineage_follows_dbt_refs_and_sources(manifest):
     assert deps["gold/fct_pump_price_daily"] == [
         "silver/bangchak_pump_price_history",
         "silver/brent_daily",
+        "silver/oil_fund_rate",
         "silver/usd_thb_daily",
     ]
+    assert deps["silver/oil_fund_rate"] == ["bronze/offo_price_structure"]
     # Seeds are files in the repo, not warehouse tables, so they are not dependencies.
     assert deps["gold/dim_product"] == []
 
@@ -75,6 +79,7 @@ def test_daily_job_loads_bronze_builds_and_checks():
         "bronze__bot_fx_daily",
         "bronze__bangchak_price_snapshot",
         "bronze__eppo_retail_price_monthly",
+        "bronze__offo_price_structure",
         "dbt_build_and_publish",
         "bronze_freshness",
     }
@@ -126,6 +131,7 @@ def test_transform_asset_materializes_every_table(manifest, tmp_path):
     bot_fx.load(payload("bot_fx.json"), warehouse, fetched_at, pipelines)
     bangchak.load(payload("bangchak_redacted.json"), warehouse, fetched_at, pipelines)
     eppo.load(payload("eppo.json"), warehouse, fetched_at, pipelines)
+    offo.load(offo_fixture_payload(), warehouse, fetched_at, pipelines)
     create_ais_table(warehouse, pipelines)
 
     shared_file = DBT_DIR / "target" / "lakehouse.duckdb"
@@ -226,7 +232,7 @@ def http_error(status: int) -> httpx.HTTPStatusError:
     ],
 )
 def test_eppo_outage_is_a_server_or_network_failure(error, outage):
-    assert eppo.is_outage(error) is outage
+    assert is_outage(error) is outage
 
 
 def run_eppo_asset(tmp_path, monkeypatch, error):
@@ -258,3 +264,33 @@ def test_eppo_client_error_still_fails_the_run(tmp_path, monkeypatch):
     result = run_eppo_asset(tmp_path, monkeypatch, http_error(404))
 
     assert not result.success
+
+
+def test_offo_outage_keeps_bronze_and_lets_the_run_go_on(tmp_path, monkeypatch):
+    from orchestration.assets import offo_price_structure
+
+    def fail(*args, **kwargs):
+        raise http_error(503)
+
+    monkeypatch.setattr(offo, "fetch_raw", fail)
+    result = materialize(
+        [offo_price_structure],
+        resources={"lakehouse": Lakehouse(warehouse=(tmp_path / "warehouse").as_uri())},
+    )
+    assert result.success
+    [event] = result.get_asset_materialization_events()
+    assert "unavailable" in event.materialization.metadata["skipped"].value
+
+
+def test_offo_asset_with_no_new_files_loads_nothing(tmp_path, monkeypatch):
+    from orchestration.assets import offo_price_structure
+
+    monkeypatch.setattr(offo, "fetch_raw", lambda known: {"license": "l", "files": []})
+    warehouse = tmp_path / "warehouse"
+    result = materialize(
+        [offo_price_structure], resources={"lakehouse": Lakehouse(warehouse=warehouse.as_uri())}
+    )
+    assert result.success
+    [event] = result.get_asset_materialization_events()
+    assert event.materialization.metadata["new_files"].value == 0
+    assert not warehouse.exists()

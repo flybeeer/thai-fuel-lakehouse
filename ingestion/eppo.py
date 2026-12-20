@@ -112,19 +112,6 @@ def fetch_raw() -> dict[str, Any]:
     }
 
 
-def is_outage(error: Exception) -> bool:
-    """True when the catalog was unreachable or failed on its own side (5xx).
-
-    Such errors pass after a while (522 from Cloudflare on 2026-12-19 and 2026-12-20). A 4xx
-    means the dataset moved or access changed, which needs a person, so it is not an outage.
-    """
-    if isinstance(error, httpx.TransportError):
-        return True
-    if isinstance(error, httpx.HTTPStatusError):
-        return error.response.is_server_error
-    return False
-
-
 def read_rows(text: str) -> list[dict[str, str]]:
     reader = csv.DictReader(io.StringIO(text))
     if reader.fieldnames != HEADER:

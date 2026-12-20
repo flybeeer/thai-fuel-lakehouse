@@ -26,8 +26,13 @@ saved_queries:
   - name: pump_daily
     description: Bangchak's pump prices per day and product.
     query_params:
-      metrics: [pump_price_thb_per_litre, pump_margin_over_crude_thb_per_litre]
+      metrics:
+        - pump_price_thb_per_litre
+        - pump_margin_over_crude_thb_per_litre
+        - pump_oil_fund_thb_per_litre
+        - pump_taxes_thb_per_litre
       group_by:
         - "TimeDimension('metric_time', 'day')"
         - "Dimension('pump_price__bangchak_product_name')"
+        - "Dimension('pump_price__oil_fund_effective_date')"
         - "Dimension('product__fuel_group')"
