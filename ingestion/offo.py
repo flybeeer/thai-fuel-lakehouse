@@ -17,8 +17,8 @@ the sheet's name ("อัตราเงินกองทุนฯ ณ 16 ม�
 the same day or one or two days later. The sheet's date is used when it has one, the
 announcement day otherwise. When two files share an effective date, the one added later wins.
 
-Each run lists the catalog and downloads only the files bronze does not hold yet, so a batch of
-late files arriving at once is read in full; ``--all`` reads every file again.
+Each run lists the catalog and downloads only the files added to it after the newest file in
+bronze, so a batch of late files arriving at once is read in full; ``--all`` reads every file again.
 
     uv run python -m ingestion.offo [--all]
 """
@@ -137,24 +137,33 @@ def list_files() -> dict[str, Any]:
     }
 
 
-def files_in_bronze(warehouse: str) -> set[str]:
-    """Addresses of the files bronze already holds; empty before the first load."""
+def latest_file_added(warehouse: str) -> str | None:
+    """When the newest file in bronze was added to the catalog; None before the first load.
+
+    New files are told apart by this time, not by address: when two files share an effective
+    date, bronze keeps only the later one, and the earlier one's address would look new and
+    overwrite it on the next run.
+    """
     path = duckdb_path(table_dir(warehouse, TABLE))
     con = duckdb_for(path)
-    query = "select distinct source_file from iceberg_scan(?, allow_moved_paths := true)"
+    query = "select max(file_added_at) from iceberg_scan(?, allow_moved_paths := true)"
     try:
-        rows = con.execute(query, [path]).fetchall()
+        [(latest,)] = con.execute(query, [path]).fetchall()
     except duckdb.Error as error:
         if "Could not guess Iceberg table version" in str(error):
-            return set()
+            return None
         raise
-    return {row[0] for row in rows}
+    return latest
 
 
-def fetch_raw(known: set[str] | frozenset[str] = frozenset()) -> dict[str, Any]:
-    """The catalog's files that are not in ``known``, with their content, oldest first."""
+def fetch_raw(added_after: str | None = None) -> dict[str, Any]:
+    """The catalog's files added after ``added_after`` (all when None), oldest first."""
     listing = list_files()
-    chosen = [file for file in listing["files"] if file["url"] not in known]
+    chosen = [
+        file
+        for file in listing["files"]
+        if added_after is None or (file.get("created") or "") > added_after
+    ]
     files = []
     for index, resource in enumerate(chosen):
         if index:
@@ -369,7 +378,7 @@ def main() -> None:
     args = parser.parse_args()
     load_dotenv(".env")
     warehouse = warehouse_url()
-    payload = fetch_raw(frozenset() if args.all else files_in_bronze(warehouse))
+    payload = fetch_raw(None if args.all else latest_file_added(warehouse))
     if not payload["files"]:
         print(f"{payload['dataset']}: no new files")
         return
