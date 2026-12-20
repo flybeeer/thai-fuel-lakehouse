@@ -22,15 +22,15 @@ with structure as (
 select
     product_code,
     effective_date as valid_from,
-    lead(effective_date) over (
-        partition by product_code order by effective_date
-    ) as valid_to,
     oil_fund_thb as oil_fund_thb_per_litre,
     conservation_fund_thb as conservation_fund_thb_per_litre,
-    excise_tax_thb + municipal_tax_thb as excise_tax_thb_per_litre,
     discount_thb as discount_thb_per_litre,
     ex_refinery_thb as ex_refinery_thb_per_litre,
     wholesale_thb as wholesale_thb_per_litre,
     retail_thb as reference_retail_thb_per_litre,
-    source_file
+    source_file,
+    excise_tax_thb + municipal_tax_thb as excise_tax_thb_per_litre,
+    lead(effective_date) over (
+        partition by product_code order by effective_date
+    ) as valid_to
 from structure
