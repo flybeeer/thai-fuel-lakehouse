@@ -19,6 +19,7 @@ Rows go into the same bronze table as the daily fetch, one per day and product, 
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -48,8 +49,12 @@ class Day:
 
 
 def git(repo: Path, *args: str) -> str:
-    result = subprocess.run(
-        ["git", "-C", str(repo), *args], capture_output=True, check=True, encoding="utf-8"
+    executable = shutil.which("git")
+    if executable is None:
+        raise RuntimeError("git is needed to read the notifier's history")
+    # The arguments are fixed here or are commit ids git itself printed.
+    result = subprocess.run(  # noqa: S603
+        [executable, "-C", str(repo), *args], capture_output=True, check=True, encoding="utf-8"
     )
     return result.stdout
 

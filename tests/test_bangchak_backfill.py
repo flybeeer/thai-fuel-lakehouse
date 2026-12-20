@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -12,25 +13,27 @@ from ingestion import bangchak, bangchak_backfill
 from ingestion.lake import read_table_dir, table_dir
 
 FIXTURES = Path(__file__).parent / "fixtures"
+GIT = shutil.which("git")
+IDENTITY = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
+
+
+def git(repo: Path, *args: str, env: dict | None = None) -> None:
+    # Fixed arguments on a throwaway repository.
+    subprocess.run([GIT, *args], cwd=repo, env=env, check=True, capture_output=True)  # noqa: S603
 
 
 def commit(repo: Path, history: dict, when: str) -> None:
     (repo / "history.json").write_text(json.dumps(history), encoding="utf-8")
-    env = {"GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when}
-    run = {"cwd": repo, "check": True, "capture_output": True}
-    subprocess.run(["git", "add", "history.json"], **run)
-    subprocess.run(
-        ["git", "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "log"],
-        env={**os.environ, **env},
-        **run,
-    )
+    dates = {"GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when}
+    git(repo, "add", "history.json")
+    git(repo, *IDENTITY, "commit", "-qm", "log", env={**os.environ, **dates})
 
 
 @pytest.fixture
 def notifier(tmp_path):
     repo = tmp_path / "notifier"
     repo.mkdir()
-    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    git(repo, "init", "-q")
     # Just after midnight the old price is still "today"; the morning run corrects it.
     commit(
         repo,
