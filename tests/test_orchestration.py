@@ -285,7 +285,7 @@ def test_offo_outage_keeps_bronze_and_lets_the_run_go_on(tmp_path, monkeypatch):
 def test_offo_asset_with_no_new_files_loads_nothing(tmp_path, monkeypatch):
     from orchestration.assets import offo_price_structure
 
-    monkeypatch.setattr(offo, "fetch_raw", lambda known: {"license": "l", "files": []})
+    monkeypatch.setattr(offo, "fetch_raw", lambda added_after: {"license": "l", "files": []})
     warehouse = tmp_path / "warehouse"
     result = materialize(
         [offo_price_structure], resources={"lakehouse": Lakehouse(warehouse=warehouse.as_uri())}

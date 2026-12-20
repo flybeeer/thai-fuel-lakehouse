@@ -46,8 +46,11 @@ What the files hold, checked on all 144:
   missing column or a row that does not add up, and skips a row carrying a footnote mark rather
   than guess its value. The effective date is the sheet's "rates as of" date when it has one,
   else the announcement day; a later file wins a shared date.
-- **The `daily` job downloads the files bronze lacks**, compared by address, so a batch of late
-  files arriving at once is read whole; `python -m ingestion.offo --all` reads every file again.
+- **The `daily` job downloads the files added to the catalog after the newest one in bronze**
+  (`file_added_at`), so a batch of late files arriving at once is read whole. Not by address:
+  bronze keeps only the later of two files that share a date, and the first version compared
+  addresses, so the next run reloaded the six earlier files over their corrections (on 2026-12-20 the
+  site showed 3.86 instead of 3.43 for Gasohol 95 on 2026-11-26; `--all` repairs it); `python -m ingestion.offo --all` reads every file again.
   When the catalog or offo.or.th is down, the load is skipped with a warning, as for EPPO.
   Freshness on the load time warns after 14 days without a new file and never errors, because
   the gap is the catalog's, not the pipeline's.

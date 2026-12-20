@@ -147,17 +147,9 @@ def test_load_twice_keeps_one_row_per_date_and_fuel(tmp_path):
     assert {row["source_file"][:23] for row in rows} == {"https://www.offo.or.th/"}
 
 
-def test_files_in_bronze_is_empty_before_the_first_load_then_lists_loaded_files(tmp_path):
-    warehouse = (tmp_path / "warehouse").as_uri()
-    assert offo.files_in_bronze(warehouse) == set()
-    payload = fixture_payload()
-    offo.load(payload, warehouse, FETCHED_AT, tmp_path / "dlt")
-    assert offo.files_in_bronze(warehouse) == {file["url"] for file in payload["files"]}
-
-
-def test_only_files_bronze_lacks_are_downloaded(monkeypatch):
-    payload = fixture_payload()
-    listing = [{**file, "format": "XLSX"} for file in payload["files"]]
+def fake_catalog(monkeypatch, files):
+    """Serve ``files`` as the catalog's listing; returns the addresses downloaded."""
+    listing = [{key: file[key] for key in ("name", "url", "created")} for file in files]
     monkeypatch.setattr(
         offo, "list_files", lambda: {"dataset": "d", "license": "l", "files": listing}
     )
@@ -165,7 +157,7 @@ def test_only_files_bronze_lacks_are_downloaded(monkeypatch):
 
     class Response:
         def __init__(self, url):
-            self.content = next(f["content"] for f in payload["files"] if f["url"] == url)
+            self.content = next(f["content"] for f in files if f["url"] == url)
 
         def raise_for_status(self):
             pass
@@ -176,10 +168,40 @@ def test_only_files_bronze_lacks_are_downloaded(monkeypatch):
 
     monkeypatch.setattr(offo.httpx, "get", get)
     monkeypatch.setattr(offo, "PAUSE_SECONDS", 0)
+    return downloaded
 
-    known = {payload["files"][0]["url"], payload["files"][1]["url"]}
-    fetched = offo.fetch_raw(known)
 
-    assert downloaded == [payload["files"][2]["url"]]
+def test_latest_file_added_is_none_before_the_first_load_then_the_newest(tmp_path):
+    warehouse = (tmp_path / "warehouse").as_uri()
+    assert offo.latest_file_added(warehouse) is None
+    payload = fixture_payload()
+    offo.load(payload, warehouse, FETCHED_AT, tmp_path / "dlt")
+    assert offo.latest_file_added(warehouse) == max(f["created"] for f in payload["files"])
+
+
+def test_only_files_added_after_the_newest_in_bronze_are_downloaded(monkeypatch):
+    files = fixture_payload()["files"]
+    downloaded = fake_catalog(monkeypatch, files)
+
+    fetched = offo.fetch_raw(files[1]["created"])
+
+    assert downloaded == [files[2]["url"]]
     assert [file["url"] for file in fetched["files"]] == downloaded
-    assert offo.fetch_raw(known | set(downloaded))["files"] == []
+    assert offo.fetch_raw(files[2]["created"])["files"] == []
+    assert len(offo.fetch_raw(None)["files"]) == 3
+
+
+def test_a_correction_sharing_a_date_is_not_overwritten_by_the_next_run(tmp_path, monkeypatch):
+    # Two files in force on the same day, as on 2026-11-26: the later one must stay in bronze.
+    november = fixture_payload()["files"][2]
+    earlier = {**november, "url": november["url"] + "?first", "created": "2026-11-27T03:50:40"}
+    files = [earlier, november]
+    warehouse = (tmp_path / "warehouse").as_uri()
+    offo.load({"license": "l", "files": files}, warehouse, FETCHED_AT, tmp_path / "dlt")
+
+    downloaded = fake_catalog(monkeypatch, files)
+    assert offo.fetch_raw(offo.latest_file_added(warehouse))["files"] == []
+    assert downloaded == []
+    rows = read_table_dir(table_dir(warehouse, offo.TABLE))
+    sources = {row["source_file"] for row in rows}
+    assert sources == {november["url"]}

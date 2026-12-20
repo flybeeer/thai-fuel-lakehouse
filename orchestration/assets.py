@@ -128,11 +128,12 @@ def offo_price_structure(context: AssetExecutionContext, lakehouse: Lakehouse) -
     """OFFO's price structure per fuel, with the oil fund rate (ADR-020).
 
     OFFO adds a file each time the oil fund committee changes its rates, and the catalog copies
-    them late, sometimes weeks of files at once. Each run downloads only the files bronze lacks.
+    them late, sometimes weeks of files at once. Each run downloads only the files added to the
+    catalog after the newest one in bronze.
     """
-    known = offo.files_in_bronze(lakehouse.url())
+    added_after = offo.latest_file_added(lakehouse.url())
     payload = fetched_unless_down(
-        context, "OFFO's files on the Government Data Catalog", lambda: offo.fetch_raw(known)
+        context, "OFFO's files on the Government Data Catalog", lambda: offo.fetch_raw(added_after)
     )
     if payload is None:
         return MaterializeResult(metadata={"skipped": "OFFO's files unavailable"})
