@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
 from dagster import (
     AssetExecutionContext,
     AssetKey,
@@ -78,13 +79,25 @@ def bangchak_price_snapshot(lakehouse: Lakehouse) -> MaterializeResult:
 
 
 @asset(key=bronze_key(eppo.TABLE), group_name=BRONZE, kinds={"dlt", "iceberg"})
-def eppo_retail_price_monthly(lakehouse: Lakehouse) -> MaterializeResult:
+def eppo_retail_price_monthly(
+    context: AssetExecutionContext, lakehouse: Lakehouse
+) -> MaterializeResult:
     """EPPO Bangkok retail prices per month, from its open data catalog (ADR-016).
 
     The file changes about once a month; loading it daily costs one 550 KB download and picks up
     a new month, or a correction, the day it appears.
+
+    When the catalog is down, bronze keeps the months it has and the run goes on: monthly data
+    that is already 2-3 months behind should not hold back the daily sources, silver and gold.
+    The freshness check still fails the run if the outage outlasts its error threshold.
     """
-    payload = eppo.fetch_raw()
+    try:
+        payload = eppo.fetch_raw()
+    except httpx.HTTPError as error:
+        if not eppo.is_outage(error):
+            raise
+        context.log.warning(f"EPPO catalog unavailable, bronze left as it was: {error}")
+        return MaterializeResult(metadata={"skipped": f"catalog unavailable: {error}"})
     eppo.load(payload, lakehouse.url())
     return MaterializeResult(
         metadata={

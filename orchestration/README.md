@@ -13,6 +13,10 @@ The `bronze_freshness` check runs dbt source freshness on all four bronze tables
 run when one is past its error threshold. It reads `fetched_at_utc` from the data, because each
 GitHub Actions run starts with an empty Dagster instance and remembers nothing.
 
+When EPPO's catalog is down (a network error or a 5xx answer), the EPPO asset logs a warning,
+leaves bronze as it was and lets the run go on; a 4xx answer or a changed file still fails it.
+EPPO's freshness thresholds count from the newest month, so a long outage still fails the run.
+
 ```powershell
 uv run dagster dev -m orchestration.definitions                    # UI on http://localhost:3000
 uv run dagster job execute -m orchestration.definitions -j daily   # one run, as CI does
