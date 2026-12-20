@@ -126,7 +126,7 @@ export function pumpBars(rows, {width}) {
       `Pump price: ${baht(row[price])}`,
       `Crude cost: ${baht(row[price] - row.pump_margin_over_crude_thb_per_litre)}`,
       `Taxes (excise, VAT): ${baht(row.pump_taxes_thb_per_litre)}`,
-      `Oil fund: ${baht(row.pump_oil_fund_thb_per_litre)}${row.pump_oil_fund_thb_per_litre < 0 ? " (subsidy)" : ""}`,
+      `Oil fund: ${baht(row.pump_oil_fund_thb_per_litre)}${row.pump_oil_fund_thb_per_litre < 0 ? " (subsidy)" : ""}${row.pump_price__oil_fund_effective_date ? `, rate from ${day(row.pump_price__oil_fund_effective_date)}` : ""}`,
       `Refining, margins, other: ${baht(row[price] - (row[price] - row.pump_margin_over_crude_thb_per_litre) - (row.pump_taxes_thb_per_litre ?? 0) - (row.pump_oil_fund_thb_per_litre ?? 0))}`
     ].join("\n");
   const segment = (key, fill, extra = {}) =>
@@ -176,7 +176,13 @@ export function fundRate(rows, {width, x = "metric_time__day", y = "pump_oil_fun
       Plot.lineY(known, {x, y, stroke: FUND, strokeWidth: 2, curve: "step-after"}),
       Plot.dot(known.slice(-1), {x, y, r: 4, fill: FUND, stroke: SURFACE, strokeWidth: 2}),
       Plot.text(known.slice(-1), {x, y, text: (row) => baht(row[y]), dx: 8, textAnchor: "start"}),
-      ...pointer(known, x, y, (row) => `${day(row[x])}\nOil fund: ${baht(row[y])}${row[y] < 0 ? " (subsidy)" : ""}`)
+      ...pointer(known, x, y, (row) =>
+        [
+          day(row[x]),
+          `Oil fund: ${baht(row[y])}${row[y] < 0 ? " (subsidy)" : ""}`,
+          `Rate from ${day(row.pump_price__oil_fund_effective_date)}`
+        ].join("\n")
+      )
     ]
   });
 }

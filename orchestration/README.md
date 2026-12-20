@@ -6,7 +6,7 @@ Dagster definitions (ADR-002). One asset per Iceberg table:
 | --- | --- | --- |
 | `bronze/brent_spot_daily`, `bronze/bot_fx_daily`, `bronze/bangchak_price_snapshot` | dlt sources in `ingestion/` | daily |
 | `bronze/eppo_retail_price_monthly` | `eppo_retail_price_monthly`, EPPO's open data catalog (ADR-016) | `daily` |
-| `bronze/offo_price_structure` | `offo_price_structure`, OFFO's newest price structure files (ADR-020) | `daily` |
+| `bronze/offo_price_structure` | `offo_price_structure`, OFFO's price structure files not yet in bronze (ADR-020) | `daily` |
 | `silver/*`, `gold/*` | one multi-asset running `transform.build` (ADR-006) | daily, after bronze |
 | `bronze/market_ticks`, `bronze/pump_price_changed` | `kafka_micro_batch`, the Kafka consumer (ADR-007) | every 4 hours (job `stream`) |
 

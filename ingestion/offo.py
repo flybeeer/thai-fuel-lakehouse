@@ -4,18 +4,21 @@ Source: the Office of the Oil Fuel Fund (OFFO, สกนช.) publishes "โค�
 Government Data Catalog under the Open Data Common licence (ADR-020). Each time the oil fund
 committee changes its rates, OFFO adds one XLSX file: the price structure in baht per litre for
 each fuel, from the refinery price through taxes and the funds to the retail price. The catalog
-copies OFFO's files a few weeks late, and its oldest file is from 2026-04-08.
+copies OFFO's files late, from the same day to about three weeks, and none arrived between
+2026-11-27 and at least 2026-12-20 while OFFO's own site kept adding them. Its oldest file is
+from 2026-04-08.
 
 Layout of the first sheet: a header row that starts "UNIT:BAHT/LITRE", then one row per fuel.
 The columns moved over time (a DISCOUNT column comes and goes; the refinery column was once
 headed "djvo"), so they are found by their labels, and every row must add up: refinery price,
 discount, taxes and funds make the wholesale price. A second sheet holds an old structure and is
 ignored. The file's name in the catalog carries the day the committee announced the change;
-the sheet's name ("อัตราเงินกองทุนฯ ณ 16 มิ.ย.69", rates as of) usually carries the day it took
-effect, one or two days later. The sheet's date is used when it has one, the announcement day
-otherwise. When two files share an effective date, the one added later wins.
+the sheet's name ("อัตราเงินกองทุนฯ ณ 16 มิ.ย.69", rates as of) carries the day it took effect,
+the same day or one or two days later. The sheet's date is used when it has one, the
+announcement day otherwise. When two files share an effective date, the one added later wins.
 
-The daily run reads the newest files only; ``--all`` reads every file once.
+Each run lists the catalog and downloads only the files bronze does not hold yet, so a batch of
+late files arriving at once is read in full; ``--all`` reads every file again.
 
     uv run python -m ingestion.offo [--all]
 """
@@ -31,11 +34,12 @@ from pathlib import Path
 from typing import Any
 
 import dlt
+import duckdb
 import httpx
 import openpyxl
 
 from ingestion.contracts import SchemaChangedError
-from ingestion.lake import bronze_pipeline, warehouse_url
+from ingestion.lake import bronze_pipeline, duckdb_for, duckdb_path, table_dir, warehouse_url
 
 SOURCE = "offo"
 TABLE = "offo_price_structure"
@@ -43,8 +47,6 @@ CATALOG = "https://gdcatalog.go.th/"
 CATALOG_API = f"{CATALOG}api/3/action/package_show"
 DATASET = "gdpublish-oil-fund-rate"
 TIMEOUT = httpx.Timeout(60.0)
-# Files the daily run reads. OFFO adds one or two a week; ten covers a few missed weeks.
-RECENT_FILES = 10
 PAUSE_SECONDS = 1.0
 
 THAI_MONTHS = (
@@ -135,10 +137,24 @@ def list_files() -> dict[str, Any]:
     }
 
 
-def fetch_raw(limit: int | None = RECENT_FILES) -> dict[str, Any]:
-    """The newest ``limit`` files with their content, or every file when ``limit`` is None."""
+def files_in_bronze(warehouse: str) -> set[str]:
+    """Addresses of the files bronze already holds; empty before the first load."""
+    path = duckdb_path(table_dir(warehouse, TABLE))
+    con = duckdb_for(path)
+    query = "select distinct source_file from iceberg_scan(?, allow_moved_paths := true)"
+    try:
+        rows = con.execute(query, [path]).fetchall()
+    except duckdb.Error as error:
+        if "Could not guess Iceberg table version" in str(error):
+            return set()
+        raise
+    return {row[0] for row in rows}
+
+
+def fetch_raw(known: set[str] | frozenset[str] = frozenset()) -> dict[str, Any]:
+    """The catalog's files that are not in ``known``, with their content, oldest first."""
     listing = list_files()
-    chosen = listing["files"] if limit is None else listing["files"][-limit:]
+    chosen = [file for file in listing["files"] if file["url"] not in known]
     files = []
     for index, resource in enumerate(chosen):
         if index:
@@ -349,12 +365,16 @@ def main() -> None:
     from dotenv import load_dotenv
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--all", action="store_true", help="read every file, not the newest")
+    parser.add_argument("--all", action="store_true", help="read every file, not only new ones")
     args = parser.parse_args()
     load_dotenv(".env")
-    payload = fetch_raw(None if args.all else RECENT_FILES)
+    warehouse = warehouse_url()
+    payload = fetch_raw(frozenset() if args.all else files_in_bronze(warehouse))
+    if not payload["files"]:
+        print(f"{payload['dataset']}: no new files")
+        return
     print(f"{payload['dataset']}: {len(payload['files'])} files up to {latest_date(payload)}")
-    print(load(payload, warehouse_url()))
+    print(load(payload, warehouse))
 
 
 if __name__ == "__main__":

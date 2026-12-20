@@ -34,4 +34,5 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
         - "Dimension('pump_price__bangchak_product_name')"
+        - "Dimension('pump_price__oil_fund_effective_date')"
         - "Dimension('product__fuel_group')"

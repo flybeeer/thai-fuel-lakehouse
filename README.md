@@ -129,8 +129,9 @@ To run it on your own accounts, copy `.env.example` to `.env` and follow the REA
   the tanker tables are empty.
 - The LINE alert has only run without sending.
 - EPPO's open data file runs two to three months behind, so the latest month is not the last one.
-- OFFO's price structure files reach the data catalog a few weeks late and start on 2026-04-08, so
-  the oil fund split is missing before that and uses the latest published rate after it (ADR-020).
+- OFFO's price structure files start on 2026-04-08 and reach the data catalog late, by up to
+  weeks, so the oil fund split is missing before that date, and recent days use the latest rate on
+  the catalog; the page names the day that rate took effect (ADR-020).
 
 ## Data sources
 

@@ -145,3 +145,41 @@ def test_load_twice_keeps_one_row_per_date_and_fuel(tmp_path):
     keys = [(row["effective_date"], row["fuel"]) for row in rows]
     assert len(keys) == len(set(keys)) == 7 + 8 + 8
     assert {row["source_file"][:23] for row in rows} == {"https://www.offo.or.th/"}
+
+
+def test_files_in_bronze_is_empty_before_the_first_load_then_lists_loaded_files(tmp_path):
+    warehouse = (tmp_path / "warehouse").as_uri()
+    assert offo.files_in_bronze(warehouse) == set()
+    payload = fixture_payload()
+    offo.load(payload, warehouse, FETCHED_AT, tmp_path / "dlt")
+    assert offo.files_in_bronze(warehouse) == {file["url"] for file in payload["files"]}
+
+
+def test_only_files_bronze_lacks_are_downloaded(monkeypatch):
+    payload = fixture_payload()
+    listing = [{**file, "format": "XLSX"} for file in payload["files"]]
+    monkeypatch.setattr(
+        offo, "list_files", lambda: {"dataset": "d", "license": "l", "files": listing}
+    )
+    downloaded = []
+
+    class Response:
+        def __init__(self, url):
+            self.content = next(f["content"] for f in payload["files"] if f["url"] == url)
+
+        def raise_for_status(self):
+            pass
+
+    def get(url, **kwargs):
+        downloaded.append(url)
+        return Response(url)
+
+    monkeypatch.setattr(offo.httpx, "get", get)
+    monkeypatch.setattr(offo, "PAUSE_SECONDS", 0)
+
+    known = {payload["files"][0]["url"], payload["files"][1]["url"]}
+    fetched = offo.fetch_raw(known)
+
+    assert downloaded == [payload["files"][2]["url"]]
+    assert [file["url"] for file in fetched["files"]] == downloaded
+    assert offo.fetch_raw(known | set(downloaded))["files"] == []

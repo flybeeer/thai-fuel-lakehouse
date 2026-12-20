@@ -125,20 +125,23 @@ def eppo_retail_price_monthly(
 
 @asset(key=bronze_key(offo.TABLE), group_name=BRONZE, kinds={"dlt", "iceberg"})
 def offo_price_structure(context: AssetExecutionContext, lakehouse: Lakehouse) -> MaterializeResult:
-    """OFFO's price structure per fuel, with the oil fund rate, from its newest files (ADR-020).
+    """OFFO's price structure per fuel, with the oil fund rate (ADR-020).
 
-    OFFO adds a file each time the oil fund committee changes its rates; the catalog copies it
-    weeks later. Reading the newest ten files daily picks up new ones and late corrections.
+    OFFO adds a file each time the oil fund committee changes its rates, and the catalog copies
+    them late, sometimes weeks of files at once. Each run downloads only the files bronze lacks.
     """
+    known = offo.files_in_bronze(lakehouse.url())
     payload = fetched_unless_down(
-        context, "OFFO's files on the Government Data Catalog", offo.fetch_raw
+        context, "OFFO's files on the Government Data Catalog", lambda: offo.fetch_raw(known)
     )
     if payload is None:
         return MaterializeResult(metadata={"skipped": "OFFO's files unavailable"})
+    if not payload["files"]:
+        return MaterializeResult(metadata={"new_files": 0})
     offo.load(payload, lakehouse.url())
     return MaterializeResult(
         metadata={
-            "files_read": len(payload["files"]),
+            "new_files": len(payload["files"]),
             "latest_announcement": offo.latest_date(payload).isoformat(),
             "license": payload["license"] or "",
         }
