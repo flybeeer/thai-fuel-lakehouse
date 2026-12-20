@@ -1,6 +1,7 @@
 # ADR-015: Reuse terms of the sources on the public site
 
-Status: Accepted. Completes the "Data on the site" section of ADR-013.
+Status: Accepted. Completes the "Data on the site" section of ADR-013. ADR-018 moves Bangchak's
+prices from the `pump` page to the front page, which changes how they would be taken down.
 
 ## Context
 

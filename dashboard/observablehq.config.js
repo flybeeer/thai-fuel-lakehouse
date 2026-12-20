@@ -6,7 +6,7 @@ export default {
   root: "src",
   style: "style.css",
   pages: [
-    {name: "Pump prices", path: "/pump"},
+    {name: "Monthly history", path: "/history"},
     {name: "Metric definitions", path: "/metrics"}
   ],
   pager: false,

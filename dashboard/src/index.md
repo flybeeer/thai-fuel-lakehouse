@@ -1,106 +1,93 @@
 ---
-title: Overview
+title: Today
 ---
 
-# Thai fuel prices and the crude oil behind them
+# Thai pump prices and the crude oil behind them
 
-What a litre costs in Bangkok each month, and how much of that is crude oil.
+What a litre costs at Bangchak today, and how much of that is crude oil. For the average across all brands since 2003, see the [monthly history](./history).
 
 ```js
-import {colors, legend, priceVersusCrude, singleLine, tile} from "./components/charts.js";
-import {baht, month, percent, productName, signedPercent} from "./components/format.js";
+import {colors, legend, priceVersusCrude, pumpBars, tile} from "./components/charts.js";
+import {baht, day, month, percent, signedPercent} from "./components/format.js";
 
-const retail = await FileAttachment("data/retail_monthly.csv").csv({typed: true});
+const pump = await FileAttachment("data/pump_daily.csv").csv({typed: true});
 const market = await FileAttachment("data/market_monthly.csv").csv({typed: true});
 ```
 
 ```js
-// A product that left the market keeps rows for a year, with only last year's price to compare.
-const sold = retail.filter((row) => row.retail_price_thb_per_litre != null);
-const latestMonth = d3.max(sold, (row) => row.metric_time__month);
-const byProduct = d3.group(sold, (row) => row.product);
-const isOnSale = (code) => +byProduct.get(code).at(-1).metric_time__month === +latestMonth;
-// Products still on sale come first.
-const products = d3.sort(byProduct.keys(), (code) => !isOnSale(code), (code) => code);
+const name = "pump_price__bangchak_product_name";
+const price = "pump_price_thb_per_litre";
+const withCrude = pump.map((row) => {
+  const crude = row[price] - row.pump_margin_over_crude_thb_per_litre;
+  return {...row, crude_cost_thb_per_litre: crude, crude_share: crude / row[price]};
+});
+const latestDay = d3.max(withCrude, (row) => row.metric_time__day);
+const firstDay = d3.min(withCrude, (row) => row.metric_time__day);
+const today = d3.sort(
+  withCrude.filter((row) => +row.metric_time__day === +latestDay),
+  (row) => -row[price]
+);
+const byProduct = d3.group(d3.sort(withCrude, (row) => row.metric_time__day), (row) => row[name]);
+const products = today.map((row) => row[name]);
+const latestMarket = d3.greatest(market, (row) => row.metric_time__month);
 ```
 
 ```js
 const product = view(
-  Inputs.select(products, {
-    label: "Product",
-    value: byProduct.has("gasohol_95_e10") ? "gasohol_95_e10" : products[0],
-    format: (code) => productName(code) + (isOnSale(code) ? "" : ` (until ${month(byProduct.get(code).at(-1).metric_time__month)})`)
-  })
+  Inputs.select(products, {label: "Product", value: products.includes("Gasohol 95 S EVO") ? "Gasohol 95 S EVO" : products[0]})
 );
 ```
 
 ```js
 const rows = byProduct.get(product);
 const latest = rows.at(-1);
-const latestMarket = market.find((row) => +row.metric_time__month === +latest.metric_time__month);
+const first = rows[0];
 ```
 
 <div class="grid grid-cols-4">
-  ${tile("Retail price, THB per litre", baht(latest.retail_price_thb_per_litre), month(latest.metric_time__month))}
-  ${tile("Change on the year", signedPercent(latest.retail_price_yoy_change), "against the same month a year earlier")}
-  ${tile("Crude share of the price", percent(latest.crude_share_of_retail_price), "Brent in baht ÷ retail price")}
-  ${tile("Brent, USD per barrel", baht(latestMarket?.brent_usd_per_bbl), `at ${baht(latestMarket?.usd_thb_rate)} THB per USD`)}
+  ${tile("Pump price, THB per litre", baht(latest[price]), day(latest.metric_time__day))}
+  ${tile("Change since collection began", signedPercent(latest[price] / first[price] - 1), `against ${day(first.metric_time__day)}`)}
+  ${tile("Crude share of the price", percent(latest.crude_share), "latest Brent in baht ÷ pump price")}
+  ${tile("Brent, USD per barrel", baht(latestMarket?.brent_usd_per_bbl), `average for ${month(latestMarket.metric_time__month)} so far`)}
 </div>
 
 <div class="card">
-  <h2>${productName(product)}: retail price and crude cost</h2>
-  <h3>Monthly average, THB per litre.</h3>
-  ${legend([["Retail price", colors.price], ["Crude cost (Brent)", colors.crude]])}
-  ${resize((width) => priceVersusCrude(rows, {width}))}
+  <h2>Every product on ${day(latestDay)}</h2>
+  <h3>THB per litre. Crude cost is the latest Brent spot price in baht, up to about a week old; the rest covers taxes, the oil fund, refining and retail margins.</h3>
+  ${legend([["Crude cost (Brent)", colors.crude], ["Everything else", colors.rest]])}
+  ${resize((width) => pumpBars(today, {width}))}
 </div>
 
 <div class="card">
-  <h2>${productName(product)}: what is left after crude</h2>
-  <h3>Retail price minus crude cost, THB per litre: taxes, the oil fund, refining and retail margins together. Below zero, the pump price did not even cover crude.</h3>
-  ${resize((width) => singleLine(rows, {width, y: "retail_margin_over_crude_thb_per_litre", label: "THB per litre", stroke: colors.rest, zero: true}))}
+  <h2>${product}: pump price and crude cost</h2>
+  <h3>Each day since ${day(firstDay)}, THB per litre. Bangchak's prices cannot be fetched for past days, so the history starts on the first day of collection.</h3>
+  ${legend([["Pump price", colors.price], ["Crude cost (Brent)", colors.crude]])}
+  ${resize((width) => priceVersusCrude(rows, {width, x: "metric_time__day", price, crude: "crude_cost_thb_per_litre", margin: "pump_margin_over_crude_thb_per_litre", when: day, priceLabel: "Pump price", xTicks: "day"}))}
 </div>
 
-<div class="grid grid-cols-2">
-  <div class="card">
-    <h2>Brent crude</h2>
-    <h3>Monthly average of Europe Brent spot prices. The last month may be incomplete.</h3>
-    ${resize((width) => singleLine(market, {width, y: "brent_usd_per_bbl", label: "USD per barrel", stroke: colors.crude}))}
-  </div>
-  <div class="card">
-    <h2>US dollar in baht</h2>
-    <h3>Monthly average of the Bank of Thailand reference rate.</h3>
-    ${resize((width) => singleLine(market, {width, y: "usd_thb_rate", label: "THB per USD", stroke: colors.neutral}))}
-  </div>
-</div>
-
-## The numbers
+## Every day so far
 
 ```js
-Inputs.table(rows.toReversed(), {
-  columns: [
-    "metric_time__month",
-    "retail_price_thb_per_litre",
-    "retail_crude_cost_thb_per_litre",
-    "retail_margin_over_crude_thb_per_litre",
-    "crude_share_of_retail_price",
-    "retail_price_yoy_change"
-  ],
-  header: {
-    metric_time__month: "Month",
-    retail_price_thb_per_litre: "Retail price",
-    retail_crude_cost_thb_per_litre: "Crude cost",
-    retail_margin_over_crude_thb_per_litre: "Price minus crude",
-    crude_share_of_retail_price: "Crude share",
-    retail_price_yoy_change: "On the year"
-  },
-  format: {
-    metric_time__month: month,
-    retail_price_thb_per_litre: baht,
-    retail_crude_cost_thb_per_litre: baht,
-    retail_margin_over_crude_thb_per_litre: baht,
-    crude_share_of_retail_price: percent,
-    retail_price_yoy_change: signedPercent
-  },
-  select: false
-})
+Inputs.table(
+  d3.sort(withCrude, (row) => -row.metric_time__day, (row) => row[name]),
+  {
+    columns: ["metric_time__day", name, price, "crude_cost_thb_per_litre", "pump_margin_over_crude_thb_per_litre", "crude_share"],
+    header: {
+      metric_time__day: "Day",
+      [name]: "Product",
+      [price]: "Pump price",
+      crude_cost_thb_per_litre: "Crude cost",
+      pump_margin_over_crude_thb_per_litre: "Price minus crude",
+      crude_share: "Crude share"
+    },
+    format: {
+      metric_time__day: day,
+      [price]: baht,
+      crude_cost_thb_per_litre: baht,
+      pump_margin_over_crude_thb_per_litre: baht,
+      crude_share: percent
+    },
+    select: false
+  }
+)
 ```

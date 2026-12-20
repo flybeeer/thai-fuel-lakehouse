@@ -21,3 +21,4 @@ Each ADR is half a page: context, decision, consequences. Status is one of Propo
 | [015](015-data-terms-on-the-public-site.md) | Reuse terms of the sources on the public site | Accepted |
 | [016](016-eppo-from-open-data-catalog.md) | EPPO prices from its open data catalog instead of the workbook | Accepted |
 | [017](017-eppo-only-from-the-open-data-file.md) | EPPO bronze holds only the open data file | Accepted |
+| [018](018-bangchak-on-the-front-page.md) | Bangchak's daily prices on the dashboard's front page | Accepted |

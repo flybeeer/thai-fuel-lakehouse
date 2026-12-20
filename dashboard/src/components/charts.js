@@ -20,10 +20,11 @@ export function legend(items) {
 
 export const colors = {price: PRICE, crude: CRUDE, rest: REST, neutral: NEUTRAL};
 
-const axes = (label) => [
+// xTicks: "day" keeps a daily chart of a few days from ticking every 12 hours.
+const axes = (label, xTicks) => [
   Plot.gridY({stroke: "var(--theme-foreground-faintest)", strokeOpacity: 1}),
   Plot.axisY({label, tickSize: 0}),
-  Plot.axisX({label: null, tickSize: 0})
+  Plot.axisX({label: null, tickSize: 0, ...(xTicks ? {ticks: xTicks, tickFormat: "%-d %b"} : {})})
 ];
 
 const pointer = (data, x, y, title) => [
@@ -31,11 +32,20 @@ const pointer = (data, x, y, title) => [
   Plot.tip(data, Plot.pointerX({x, y, title}))
 ];
 
-// Retail price and crude cost share a unit, so they share the one axis.
-export function priceVersusCrude(rows, {width}) {
-  const x = "metric_time__month";
-  const price = "retail_price_thb_per_litre";
-  const crude = "retail_crude_cost_thb_per_litre";
+// Price and crude cost share a unit, so they share the one axis.
+export function priceVersusCrude(
+  rows,
+  {
+    width,
+    x = "metric_time__month",
+    price = "retail_price_thb_per_litre",
+    crude = "retail_crude_cost_thb_per_litre",
+    margin = "retail_margin_over_crude_thb_per_litre",
+    when = month,
+    priceLabel = "Retail price",
+    xTicks
+  }
+) {
   const last = (y) => rows.filter((row) => row[y] != null).slice(-1);
   const line = (y, stroke) => [
     Plot.lineY(rows, {x, y, stroke, strokeWidth: 2, strokeLinejoin: "round", strokeLinecap: "round"}),
@@ -49,15 +59,15 @@ export function priceVersusCrude(rows, {width}) {
     x: {type: "utc"},
     y: {domain: [0, Math.max(...rows.map((row) => row[price])) * 1.08]},
     marks: [
-      ...axes("THB per litre"),
+      ...axes("THB per litre", xTicks),
       ...line(crude, CRUDE),
       ...line(price, PRICE),
       ...pointer(rows, x, price, (row) =>
         [
-          month(row[x]),
-          `Retail price: ${baht(row[price])}`,
+          when(row[x]),
+          `${priceLabel}: ${baht(row[price])}`,
           `Crude cost: ${baht(row[crude])}`,
-          `Difference: ${baht(row.retail_margin_over_crude_thb_per_litre)}`
+          `Difference: ${baht(row[margin])}`
         ].join("\n")
       )
     ]
