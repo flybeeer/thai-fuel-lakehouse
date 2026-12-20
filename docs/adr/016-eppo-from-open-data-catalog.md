@@ -51,3 +51,6 @@ Checked on 2026-12-17:
   averages, until the CSV covers them and the upsert replaces them. Their `source_file` says
   `P09.xls`.
 - The `min <= wavg <= max` test still warns: 22 rows break it in EPPO's own data, down from 34.
+- The catalog is one more site the `daily` job depends on. It answered 522 on 2026-12-19 and
+  2026-12-20, which failed both runs and held back silver and gold. Since then a network error or
+  a 5xx answer skips the EPPO load with a warning; the freshness check catches a long outage.

@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
 import pytest
 import yaml
 from dagster import AssetCheckSeverity, AssetKey, AssetSpec, materialize
@@ -204,3 +205,56 @@ def test_stream_fetches_bangchak_only_when_asked():
 
     assert announcements["type"] == "boolean"
     assert steps["Produce Bangchak price announcements"]["if"] == "inputs.announcements"
+
+
+def http_error(status: int) -> httpx.HTTPStatusError:
+    request = httpx.Request("GET", eppo.CATALOG_API)
+    return httpx.HTTPStatusError(
+        f"{status}", request=request, response=httpx.Response(status, request=request)
+    )
+
+
+@pytest.mark.parametrize(
+    ("error", "outage"),
+    [
+        (http_error(522), True),
+        (http_error(503), True),
+        (httpx.ConnectTimeout("timed out"), True),
+        (http_error(404), False),
+        (http_error(403), False),
+        (ValueError("not http"), False),
+    ],
+)
+def test_eppo_outage_is_a_server_or_network_failure(error, outage):
+    assert eppo.is_outage(error) is outage
+
+
+def run_eppo_asset(tmp_path, monkeypatch, error):
+    from orchestration.assets import eppo_retail_price_monthly
+
+    def fail():
+        raise error
+
+    monkeypatch.setattr(eppo, "fetch_raw", fail)
+    warehouse = (tmp_path / "warehouse").as_uri()
+    return materialize(
+        [eppo_retail_price_monthly],
+        resources={"lakehouse": Lakehouse(warehouse=warehouse)},
+        raise_on_error=False,
+    )
+
+
+def test_eppo_outage_keeps_bronze_and_lets_the_run_go_on(tmp_path, monkeypatch):
+    # catalog.eppo.go.th answered 522 on 2026-12-19 and 2026-12-20 and failed both daily runs.
+    result = run_eppo_asset(tmp_path, monkeypatch, http_error(522))
+
+    assert result.success
+    [event] = result.get_asset_materialization_events()
+    assert "catalog unavailable" in event.materialization.metadata["skipped"].value
+    assert not (tmp_path / "warehouse").exists()
+
+
+def test_eppo_client_error_still_fails_the_run(tmp_path, monkeypatch):
+    result = run_eppo_asset(tmp_path, monkeypatch, http_error(404))
+
+    assert not result.success
