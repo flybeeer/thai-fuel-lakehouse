@@ -11,7 +11,7 @@ of that.
 **Live dashboard: [flybeeer.github.io/thai-fuel-lakehouse](https://flybeeer.github.io/thai-fuel-lakehouse/)**,
 rebuilt after every daily run.
 
-![Dashboard front page: Bangchak's pump prices for every product, and Gasohol 95 S EVO against crude cost each day since January 2026](docs/images/dashboard.png)
+![Dashboard front page: Bangchak's pump prices for every product split into crude, taxes, oil fund and the rest, Gasohol 95 S EVO against crude cost each day since January 2026, and its oil fund levy since April 2026](docs/images/dashboard.png)
 
 ## Architecture
 
