@@ -11,7 +11,7 @@ of that.
 **Live dashboard: [flybeeer.github.io/thai-fuel-lakehouse](https://flybeeer.github.io/thai-fuel-lakehouse/)**,
 rebuilt after every daily run.
 
-![Dashboard: retail price of Gasohol 95 against crude cost since 2007](docs/images/dashboard.png)
+![Dashboard, monthly history page: retail price of Gasohol 95 against crude cost since 2007](docs/images/dashboard.png)
 
 ## Architecture
 
